@@ -143,62 +143,81 @@ export default function SettingsScreen({ navigation }) {
         <Text style={styles.title}>{t("settings.title")}</Text>
       </View>
 
-      <View style={styles.section}>
-        {settingsItems.map(renderSettingItem)}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.section}>
+          {settingsItems.map(renderSettingItem)}
 
-        {user?.role === "admin" && (
+          {user?.role === "admin" && (
+            <TouchableOpacity
+              style={styles.settingItem}
+              onPress={toggleMaintenance}
+              disabled={saving}
+            >
+              <View
+                style={[
+                  styles.iconContainer,
+                  {
+                    backgroundColor: maintenanceEnabled ? "#FF3B30" : "#34C759",
+                  },
+                ]}
+              >
+                <Icon name="tools" size={24} color="#FFFFFF" />
+              </View>
+              <Text style={styles.settingTitle}>
+                {maintenanceEnabled
+                  ? t("settings.disableMaintenance")
+                  : t("settings.enableMaintenance")}
+              </Text>
+              <Icon name="chevron-right" size={24} color="#8E8E93" />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.settingItem}
-            onPress={toggleMaintenance}
-            disabled={saving}
+            onPress={() => navigation.navigate("ManageMembers")}
           >
             <View
-              style={[
-                styles.iconContainer,
-                { backgroundColor: maintenanceEnabled ? "#FF3B30" : "#34C759" },
-              ]}
+              style={[styles.iconContainer, { backgroundColor: "#007AFF" }]}
             >
-              <Icon name="tools" size={24} color="#FFFFFF" />
+              <Icon name="account-group" size={24} color="#FFFFFF" />
             </View>
             <Text style={styles.settingTitle}>
-              {maintenanceEnabled
-                ? t("settings.disableMaintenance")
-                : t("settings.enableMaintenance")}
+              {t("settings.manageMembers")}
             </Text>
             <Icon name="chevron-right" size={24} color="#8E8E93" />
           </TouchableOpacity>
-        )}
-        <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => navigation.navigate("ManageMembers")}
-        >
-          <View style={[styles.iconContainer, { backgroundColor: "#007AFF" }]}>
-            <Icon name="account-group" size={24} color="#FFFFFF" />
-          </View>
-          <Text style={styles.settingTitle}>{t("settings.manageMembers")}</Text>
-          <Icon name="chevron-right" size={24} color="#8E8E93" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => navigation.navigate("SendNotification")}
-        >
-          <View style={[styles.iconContainer, { backgroundColor: "#FF9500" }]}>
-            <Icon name="bell-plus" size={24} color="#FFFFFF" />
-          </View>
-          <Text style={styles.settingTitle}>{t("notify.admin.sendTitle")}</Text>
-          <Icon name="chevron-right" size={24} color="#8E8E93" />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.settingItem}
-          onPress={() => navigation.navigate("PasswordResetRequests")}
-        >
-          <View style={[styles.iconContainer, { backgroundColor: "#AF52DE" }]}>
-            <Icon name="lock-reset" size={24} color="#FFFFFF" />
-          </View>
-          <Text style={styles.settingTitle}>{t("settings.resetRequests")}</Text>
-          <Icon name="chevron-right" size={24} color="#8E8E93" />
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => navigation.navigate("SendNotification")}
+          >
+            <View
+              style={[styles.iconContainer, { backgroundColor: "#FF9500" }]}
+            >
+              <Icon name="bell-plus" size={24} color="#FFFFFF" />
+            </View>
+            <Text style={styles.settingTitle}>
+              {t("notify.admin.sendTitle")}
+            </Text>
+            <Icon name="chevron-right" size={24} color="#8E8E93" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.settingItem}
+            onPress={() => navigation.navigate("PasswordResetRequests")}
+          >
+            <View
+              style={[styles.iconContainer, { backgroundColor: "#AF52DE" }]}
+            >
+              <Icon name="lock-reset" size={24} color="#FFFFFF" />
+            </View>
+            <Text style={styles.settingTitle}>
+              {t("settings.resetRequests")}
+            </Text>
+            <Icon name="chevron-right" size={24} color="#8E8E93" />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Icon name="logout" size={24} color="#FF3B30" />
@@ -235,6 +254,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     marginTop: 8,
   },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 8,
+  },
   settingItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -262,6 +287,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     marginTop: 8,
     padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E5E5",
   },
   logoutText: {
     fontSize: 16,
@@ -269,10 +296,8 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   versionContainer: {
-    position: "absolute",
-    bottom: 16,
-    left: 0,
-    right: 0,
+    paddingVertical: 12,
+    paddingBottom: 24,
     alignItems: "center",
   },
   versionText: {
