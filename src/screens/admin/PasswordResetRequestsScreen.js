@@ -54,7 +54,7 @@ export default function PasswordResetRequestsScreen({ navigation }) {
 
   // Copy the new password and open WhatsApp to send it to the member.
   const deliverViaWhatsApp = async (phone, pwd) => {
-    const message = `${t("settings.whatsappMsg")}\n${pwd}`;
+    const message = `${t("settings.whatsappMsg")}\n\n${pwd}\n\n${t("settings.whatsappNote")}`;
     const digits = String(phone).replace(/\D/g, "");
     const withCc = digits.length === 10 ? `91${digits}` : digits;
     const text = encodeURIComponent(message);

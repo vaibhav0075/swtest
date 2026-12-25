@@ -32,6 +32,8 @@ export default {
   resetSuccess: "पासवर्ड रीसेट करके सदस्य को भेज दिया गया:",
   resetFailed: "पासवर्ड रीसेट करने में विफल",
   requestedAt: "अनुरोध समय",
-  whatsappMsg: "आपका नया Swanidhi पासवर्ड है:",
+  whatsappMsg:
+    "नमस्ते, आपका Swanidhi खाता पासवर्ड रीसेट कर दिया गया है। आपका नया पासवर्ड है:",
+  whatsappNote: "कृपया लॉगिन करने के बाद इस पासवर्ड को बदल लें। धन्यवाद।",
   whatsappFailed: "WhatsApp नहीं खोला जा सका",
 };
