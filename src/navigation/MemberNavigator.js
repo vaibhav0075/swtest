@@ -33,10 +33,6 @@ export default function MemberNavigator() {
       screenOptions={{
         tabBarActiveTintColor: "#007AFF",
         tabBarInactiveTintColor: "#666",
-        tabBarStyle: {
-          paddingBottom: 5,
-          paddingTop: 5,
-        },
         headerShown: false,
       }}
     >
