@@ -17,6 +17,9 @@ web-build/
 *.key
 *.mobileprovision
 
+# Firebase service account (admin) keys — upload to EAS, never commit
+*firebase-adminsdk*.json
+
 # Metro
 .metro-health-check*
 

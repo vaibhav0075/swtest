@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "275641744143",
+    "project_id": "swanidhi-e4151",
+    "storage_bucket": "swanidhi-e4151.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:275641744143:android:94e0009ad727716b515c7a",
+        "android_client_info": {
+          "package_name": "com.developerv.swanidhi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvZ08Y32BCGNPZMFBqrvgaHiXXxohyhVc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

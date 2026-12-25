@@ -177,3 +177,12 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Apply the Google Services plugin for Firebase Cloud Messaging (FCM) push
+// notifications, but only when a google-services.json is present so that local
+// builds keep working without Firebase configured.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+} else {
+    println "google-services.json not found in android/app - skipping Google Services plugin (push notifications disabled)."
+}
