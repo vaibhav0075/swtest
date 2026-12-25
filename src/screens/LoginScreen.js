@@ -1,5 +1,7 @@
-import React, { useCallback, useState, useEffect } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import * as LocalAuthentication from "expo-local-authentication";
+import { useCallback, useState } from "react";
 import {
     Alert,
     RefreshControl,
@@ -9,22 +11,25 @@ import {
     TextInput,
     TouchableOpacity,
     View,
-    Switch
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as LocalAuthentication from 'expo-local-authentication';
-import { useAuth } from '../context/AuthContext';
-import { useTranslation } from '../i18n';
+} from "react-native";
+import { useAuth } from "../context/AuthContext";
+import { useTranslation } from "../i18n";
 
 export default function LoginScreen({ navigation }) {
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { loginByPhone, loading, biometricsEnabled, toggleBiometrics, storedCredentials } = useAuth();
+  const {
+    loginByPhone,
+    loading,
+    biometricsEnabled,
+    toggleBiometrics,
+    storedCredentials,
+  } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const { t, language, setLanguage } = useTranslation();
 
-  const toggleLanguage = () => setLanguage(language === 'en' ? 'hi' : 'en');
+  const toggleLanguage = () => setLanguage(language === "en" ? "hi" : "en");
 
   useFocusEffect(
     useCallback(() => {
@@ -37,43 +42,51 @@ export default function LoginScreen({ navigation }) {
         }, 500);
         return () => clearTimeout(timer);
       }
-    }, [biometricsEnabled, storedCredentials])
+    }, [biometricsEnabled, storedCredentials]),
   );
 
   const handleBiometricLogin = async () => {
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: t('auth.biometricPrompt'),
-        fallbackLabel: t('auth.biometricFallback'),
+        promptMessage: t("auth.biometricPrompt"),
+        fallbackLabel: t("auth.biometricFallback"),
       });
 
       if (result.success) {
         if (storedCredentials) {
           try {
-            await loginByPhone(storedCredentials.phone, storedCredentials.password);
+            await loginByPhone(
+              storedCredentials.phone,
+              storedCredentials.password,
+            );
           } catch (error) {
-            Alert.alert(t('common.error'), t('auth.autoLoginFailed'));
+            Alert.alert(t("common.error"), t("auth.autoLoginFailed"));
           }
         } else if (phone && password) {
           handleLogin();
         }
       }
     } catch (error) {
-      console.error('Biometric Error:', error);
+      console.error("Biometric Error:", error);
     }
   };
 
   const onLoginPress = () => {
-     if (biometricsEnabled && storedCredentials && phone === storedCredentials.phone && password === storedCredentials.password) {
-       handleBiometricLogin();
-     } else {
-       handleLogin();
-     }
-   };
+    if (
+      biometricsEnabled &&
+      storedCredentials &&
+      phone === storedCredentials.phone &&
+      password === storedCredentials.password
+    ) {
+      handleBiometricLogin();
+    } else {
+      handleLogin();
+    }
+  };
 
   const handleLogin = async () => {
     if (!phone || !password) {
-      Alert.alert(t('common.error'), t('auth.enterBoth'));
+      Alert.alert(t("common.error"), t("auth.enterBoth"));
       return;
     }
 
@@ -86,14 +99,17 @@ export default function LoginScreen({ navigation }) {
         // No need to navigate manually - AppNavigator will handle it
       }
     } catch (error) {
-      Alert.alert(t('common.error'), error.response?.data?.message || t('auth.invalidCredentials'));
+      Alert.alert(
+        t("common.error"),
+        error.response?.data?.message || t("auth.invalidCredentials"),
+      );
     }
   };
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setPhone('');
-    setPassword('');
+    setPhone("");
+    setPassword("");
     setShowPassword(false);
     setRefreshing(false);
   }, []);
@@ -108,15 +124,17 @@ export default function LoginScreen({ navigation }) {
       <View style={styles.langRow}>
         <TouchableOpacity style={styles.langButton} onPress={toggleLanguage}>
           <Ionicons name="language" size={16} color="#007AFF" />
-          <Text style={styles.langText}>{language === 'en' ? 'हिंदी' : 'English'}</Text>
+          <Text style={styles.langText}>
+            {language === "en" ? "हिंदी" : "English"}
+          </Text>
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.title}>{t('auth.appName')}</Text>
+      <Text style={styles.title}>{t("auth.appName")}</Text>
       <View style={styles.inputContainer}>
         <TextInput
-          style={[styles.input, { color: 'black' }]}
-          placeholder={t('auth.phoneNumber')}
+          style={[styles.input, { color: "black" }]}
+          placeholder={t("auth.phoneNumber")}
           placeholderTextColor="black"
           value={phone}
           onChangeText={setPhone}
@@ -126,8 +144,8 @@ export default function LoginScreen({ navigation }) {
         />
         <View style={styles.passwordContainer}>
           <TextInput
-            style={[styles.input, styles.passwordInput, { color: 'black' }]}
-            placeholder={t('auth.password')}
+            style={[styles.input, styles.passwordInput, { color: "black" }]}
+            placeholder={t("auth.password")}
             placeholderTextColor="black"
             value={password}
             onChangeText={setPassword}
@@ -139,9 +157,7 @@ export default function LoginScreen({ navigation }) {
             onPress={() => setShowPassword(!showPassword)}
             disabled={loading}
           >
-            <Text style={styles.eyeIconText}>
-              {showPassword ? '👁️' : '👁️‍🗨️'}
-            </Text>
+            <Text style={styles.eyeIconText}>{showPassword ? "👁️" : "👁️‍🗨️"}</Text>
           </TouchableOpacity>
         </View>
         <TouchableOpacity
@@ -149,14 +165,26 @@ export default function LoginScreen({ navigation }) {
           onPress={onLoginPress}
           disabled={loading}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
             {biometricsEnabled && storedCredentials && (
-              <Ionicons name="finger-print" size={24} color="white" style={{ marginRight: 10 }} />
+              <Ionicons
+                name="finger-print"
+                size={24}
+                color="white"
+                style={{ marginRight: 10 }}
+              />
             )}
             <Text style={styles.buttonText}>
-              {loading ? t('auth.loggingIn') : t('auth.login')}
+              {loading ? t("auth.loggingIn") : t("auth.login")}
             </Text>
           </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.forgotButton}
+          onPress={() => navigation.navigate("ForgotPassword")}
+          disabled={loading}
+        >
+          <Text style={styles.forgotText}>{t("auth.forgotPassword")}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
@@ -166,53 +194,53 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     padding: 20,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
   },
   langRow: {
-    width: '100%',
+    width: "100%",
     maxWidth: 400,
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
     marginBottom: 10,
   },
   langButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#E5E5E5',
+    borderColor: "#E5E5E5",
   },
   langText: {
     marginLeft: 6,
     fontSize: 13,
-    color: '#007AFF',
-    fontWeight: '600',
+    color: "#007AFF",
+    fontWeight: "600",
   },
   title: {
     fontSize: 32,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 40,
-    color: '#333',
+    color: "#333",
   },
   inputContainer: {
-    width: '100%',
+    width: "100%",
     maxWidth: 400,
   },
   input: {
-    backgroundColor: 'white',
+    backgroundColor: "white",
     padding: 15,
     borderRadius: 10,
     marginBottom: 15,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: "#ddd",
   },
   passwordContainer: {
-    position: 'relative',
+    position: "relative",
     marginBottom: 15,
   },
   passwordInput: {
@@ -220,11 +248,11 @@ const styles = StyleSheet.create({
     paddingRight: 50, // Make space for the eye icon
   },
   eyeIcon: {
-    position: 'absolute',
+    position: "absolute",
     right: 15,
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
     padding: 5,
   },
   eyeIconText: {
@@ -232,36 +260,46 @@ const styles = StyleSheet.create({
     lineHeight: 20, // Match the font size to prevent vertical offset
   },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 15,
     borderRadius: 10,
-    alignItems: 'center',
+    alignItems: "center",
   },
   buttonDisabled: {
-    backgroundColor: '#999',
+    backgroundColor: "#999",
   },
   buttonText: {
-    color: 'white',
+    color: "white",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
+  },
+  forgotButton: {
+    alignSelf: "center",
+    marginTop: 18,
+    padding: 6,
+  },
+  forgotText: {
+    color: "#007AFF",
+    fontSize: 15,
+    fontWeight: "600",
   },
   biometricToggleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginTop: 15,
     paddingHorizontal: 5,
     marginBottom: 10,
   },
   biometricToggleText: {
     fontSize: 16,
-    color: '#333',
+    color: "#333",
   },
   biometricButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     marginTop: 10,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

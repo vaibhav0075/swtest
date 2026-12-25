@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTranslation } from "../i18n";
 
 // Auth Screens
+import ForgotPasswordScreen from "../screens/ForgotPasswordScreen";
 import LoginScreen from "../screens/LoginScreen";
 
 // Admin Screens
@@ -23,6 +24,7 @@ import HistoryScreen from "../screens/admin/HistoryScreen";
 import MaintenanceScreen from "../screens/admin/MaintenanceScreen";
 import ManageMembers from "../screens/admin/ManageMembers";
 import MemberDetailScreen from "../screens/admin/MemberDetailScreen";
+import PasswordResetRequestsScreen from "../screens/admin/PasswordResetRequestsScreen";
 import ReportDetail from "../screens/admin/ReportDetail";
 import ReportsScreen from "../screens/admin/ReportsScreen";
 import SendNotificationScreen from "../screens/admin/SendNotificationScreen";
@@ -151,6 +153,11 @@ const SettingsStack = () => (
     <Stack.Screen
       name="SendNotification"
       component={SendNotificationScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
+      name="PasswordResetRequests"
+      component={PasswordResetRequestsScreen}
       options={{ headerShown: false }}
     />
     <Stack.Screen
@@ -299,7 +306,13 @@ export default function AppNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {!user ? (
-        <Stack.Screen name="Login" component={LoginScreen} />
+        <>
+          <Stack.Screen name="Login" component={LoginScreen} />
+          <Stack.Screen
+            name="ForgotPassword"
+            component={ForgotPasswordScreen}
+          />
+        </>
       ) : user.role === "admin" ? (
         <Stack.Screen name="Main" component={AdminTabs} />
       ) : maintenance.enabled ? (

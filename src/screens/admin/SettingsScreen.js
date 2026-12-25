@@ -188,6 +188,16 @@ export default function SettingsScreen({ navigation }) {
           <Text style={styles.settingTitle}>{t("notify.admin.sendTitle")}</Text>
           <Icon name="chevron-right" size={24} color="#8E8E93" />
         </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.settingItem}
+          onPress={() => navigation.navigate("PasswordResetRequests")}
+        >
+          <View style={[styles.iconContainer, { backgroundColor: "#AF52DE" }]}>
+            <Icon name="lock-reset" size={24} color="#FFFFFF" />
+          </View>
+          <Text style={styles.settingTitle}>{t("settings.resetRequests")}</Text>
+          <Icon name="chevron-right" size={24} color="#8E8E93" />
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
