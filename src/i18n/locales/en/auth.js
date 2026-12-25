@@ -12,8 +12,9 @@ export default {
   chooseLanguage: "Language",
   forgotPassword: "Forgot Password?",
   forgotHint:
-    "Enter your name and registered mobile number. The admin will reset your password and send it to you.",
+    "Enter your registered mobile number. The admin will reset your password and send it to you.",
   name: "Name",
+  nameOptional: "Name (optional)",
   mobileNumber: "Mobile Number",
   sendRequest: "Send Request",
   requestSent: "Request Sent",
@@ -21,4 +22,5 @@ export default {
     "Your request has been sent to the admin. You will receive your new password shortly.",
   requestFailed: "Failed to send request",
   enterNameMobile: "Please enter both name and mobile number",
+  enterMobile: "Please enter your mobile number",
 };

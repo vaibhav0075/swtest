@@ -369,9 +369,6 @@ router.get("/version", (req, res) => {
 });
 
 // ---- Forgot password flow ----
-const escapeRegex = (value) =>
-  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 const requireAdmin = async (req, res, next) => {
   try {
     const user = await User.findById(req.user?.userId);
@@ -384,20 +381,17 @@ const requireAdmin = async (req, res, next) => {
   }
 };
 
-// Member submits name + mobile number to request a password reset from the admin
+// Member submits their registered mobile number to request a password reset from the admin
 router.post("/forgot-password", async (req, res) => {
   try {
     const { name, phone } = req.body;
-    if (!name || !phone) {
-      return res
-        .status(400)
-        .json({ message: "Name and mobile number are required" });
+    if (!phone) {
+      return res.status(400).json({ message: "Mobile number is required" });
     }
 
     const member = await User.findOne({
       role: "member",
       phone: String(phone).trim(),
-      name: new RegExp(`^${escapeRegex(String(name).trim())}$`, "i"),
     });
 
     if (!member) {
@@ -410,7 +404,7 @@ router.post("/forgot-password", async (req, res) => {
       { member: member._id, status: "pending" },
       {
         member: member._id,
-        name: member.name,
+        name: (name && String(name).trim()) || member.name,
         phone: member.phone,
         status: "pending",
         createdAt: new Date(),

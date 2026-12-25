@@ -1,14 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    ActivityIndicator,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 import { useTranslation } from "../i18n";
 import { authAPI } from "../services/api";
@@ -20,8 +20,8 @@ export default function ForgotPasswordScreen({ navigation }) {
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (!name.trim() || !phone.trim()) {
-      Alert.alert(t("common.error"), t("auth.enterNameMobile"));
+    if (!phone.trim()) {
+      Alert.alert(t("common.error"), t("auth.enterMobile"));
       return;
     }
     try {
@@ -61,7 +61,7 @@ export default function ForgotPasswordScreen({ navigation }) {
       <View style={styles.inputContainer}>
         <TextInput
           style={[styles.input, { color: "black" }]}
-          placeholder={t("auth.name")}
+          placeholder={t("auth.nameOptional")}
           placeholderTextColor="black"
           value={name}
           onChangeText={setName}
