@@ -3,8 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { loansAPI, membersAPI } from '../../services/api';
+import { useTranslation } from '../../i18n';
 
 export default function GiveLoanPage({ navigation }) {
+  const { t } = useTranslation();
   const [selectedMember, setSelectedMember] = useState(null);
   const [loanAmount, setLoanAmount] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,18 +50,18 @@ export default function GiveLoanPage({ navigation }) {
       }}
     >
       <Text style={styles.memberName}>{item.name}</Text>
-      <Text style={styles.memberId}>ID: {item.memberId}</Text>
+      <Text style={styles.memberId}>{t('manage.giveLoan.idLabel', { id: item.memberId })}</Text>
     </TouchableOpacity>
   );
 
   const handleApprove = async () => {
     if (!selectedMember) {
-      Alert.alert('Error', 'Please select a member');
+      Alert.alert(t('common.error'), t('manage.giveLoan.selectMemberError'));
       return;
     }
 
     if (!loanAmount) {
-      Alert.alert('Error', 'Please enter loan amount');
+      Alert.alert(t('common.error'), t('manage.giveLoan.enterAmountError'));
       return;
     }
 
@@ -82,8 +84,8 @@ export default function GiveLoanPage({ navigation }) {
         date: saveDate
       });
 
-      Alert.alert('Success', 'Loan approved successfully', [
-        { text: 'OK', onPress: () => {
+      Alert.alert(t('common.success'), t('manage.giveLoan.approvedSuccess'), [
+        { text: t('common.ok'), onPress: () => {
           setLoanAmount('');
           setDate('');
           setSelectedMember(null);
@@ -91,7 +93,7 @@ export default function GiveLoanPage({ navigation }) {
         }}
       ]);
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to approve loan');
+      Alert.alert(t('common.error'), error.response?.data?.message || t('manage.giveLoan.approveFailed'));
     } finally {
       setLoading(false);
     }
@@ -103,11 +105,11 @@ export default function GiveLoanPage({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={28} color="#007AFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>Give Loan</Text>
+        <Text style={styles.title}>{t('manage.giveLoan.title')}</Text>
       </View>
       {/* Member selection */}
       <TouchableOpacity style={styles.selectBox} onPress={() => setShowMemberModal(true)}>
-        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : 'Select Member'}</Text>
+        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : t('manage.giveLoan.selectMember')}</Text>
         <Icon name="chevron-down" size={24} color="#007AFF" />
       </TouchableOpacity>
       <Modal
@@ -118,7 +120,7 @@ export default function GiveLoanPage({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Select Member</Text>
+            <Text style={styles.modalTitle}>{t('manage.giveLoan.selectMember')}</Text>
             {membersLoading ? (
               <ActivityIndicator size="large" color="#007AFF" />
             ) : (
@@ -130,27 +132,27 @@ export default function GiveLoanPage({ navigation }) {
               />
             )}
             <TouchableOpacity style={styles.closeModalBtn} onPress={() => setShowMemberModal(false)}>
-              <Text style={styles.closeModalText}>Close</Text>
+              <Text style={styles.closeModalText}>{t('common.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
       {/* Loan amount input */}
-      <Text style={styles.label}>Loan Amount</Text>
+      <Text style={styles.label}>{t('manage.giveLoan.loanAmount')}</Text>
       <TextInput
         style={[styles.input, { color: 'black' }]}
-        placeholder="Enter loan amount"
+        placeholder={t('manage.giveLoan.enterAmount')}
         placeholderTextColor="black"
         value={loanAmount}
         onChangeText={setLoanAmount}
         keyboardType="numeric"
       />
       {/* Date input (optional) with calendar icon */}
-      <Text style={styles.label}>Date (optional)</Text>
+      <Text style={styles.label}>{t('manage.giveLoan.dateOptional')}</Text>
       <View style={styles.dateInputRow}>
         <TextInput
           style={[styles.input, { flex: 1, marginRight: 8, color: 'black' }]}
-          placeholder="YYYY-MM-DD (leave blank for today)"
+          placeholder={t('manage.giveLoan.datePlaceholder')}
           placeholderTextColor="black"
           value={date}
           onChangeText={setDate}
@@ -169,11 +171,11 @@ export default function GiveLoanPage({ navigation }) {
       )}
       {/* Deduction and net amount */}
       <View style={styles.deductionRow}>
-        <Text style={styles.deductionLabel}>2% Deduction</Text>
+        <Text style={styles.deductionLabel}>{t('manage.giveLoan.deductionLabel')}</Text>
         <Text style={styles.deductionValue}>-₹{deduction}</Text>
       </View>
       <View style={styles.deductionRow}>
-        <Text style={[styles.deductionLabel, { fontWeight: 'bold' }]}>Net Amount to Member</Text>
+        <Text style={[styles.deductionLabel, { fontWeight: 'bold' }]}>{t('manage.giveLoan.netAmountLabel')}</Text>
         <Text style={[styles.deductionValue, { fontWeight: 'bold', color: '#34C759' }]}>₹{netAmount}</Text>
       </View>
       <TouchableOpacity 
@@ -181,7 +183,7 @@ export default function GiveLoanPage({ navigation }) {
         onPress={handleApprove}
         disabled={loading}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.approveButtonText}>Approve</Text>}
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.approveButtonText}>{t('manage.giveLoan.approve')}</Text>}
       </TouchableOpacity>
     </ScrollView>
   );

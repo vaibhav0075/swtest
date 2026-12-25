@@ -1,63 +1,58 @@
-import Constants from 'expo-constants';
-import React from 'react';
-import {
-    Alert,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-    Switch
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useAuth } from '../../context/AuthContext';
+import Constants from "expo-constants";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useAuth } from "../../context/AuthContext";
+import { useTranslation } from "../../i18n";
 
-const settingsItems = [
+const getSettingsItems = (t) => [
   {
-    id: '1',
-    title: 'Change Password',
-    icon: 'lock',
-    color: '#007AFF',
-    action: 'changePassword',
+    id: "1",
+    title: t("settings.changePassword"),
+    icon: "lock",
+    color: "#007AFF",
+    action: "changePassword",
   },
   {
-    id: '2',
-    title: 'Notification Settings',
-    icon: 'bell',
-    color: '#FF9500',
-    action: 'notifications',
+    id: "2",
+    title: t("settings.notificationSettings"),
+    icon: "bell",
+    color: "#FF9500",
+    action: "notifications",
   },
   {
-    id: '3',
-    title: 'App Settings',
-    icon: 'cog',
-    color: '#8E8E93',
-    action: 'appSettings',
+    id: "3",
+    title: t("settings.appSettings"),
+    icon: "cog",
+    color: "#8E8E93",
+    action: "appSettings",
   },
   {
-    id: '4',
-    title: 'About',
-    icon: 'information',
-    color: '#34C759',
-    action: 'about',
+    id: "4",
+    title: t("settings.about"),
+    icon: "information",
+    color: "#34C759",
+    action: "about",
   },
 ];
 
 export default function MemberSettings({ navigation }) {
   const { logout, user } = useAuth();
+  const { t } = useTranslation();
+  const settingsItems = getSettingsItems(t);
 
   const handleAction = (action) => {
     switch (action) {
-      case 'changePassword':
-        navigation.navigate('ChangePassword');
+      case "changePassword":
+        navigation.navigate("ChangePassword");
         break;
-      case 'notifications':
+      case "notifications":
         // Handle notifications settings
         break;
-      case 'appSettings':
-        navigation.navigate('AppSettings');
+      case "appSettings":
+        navigation.navigate("AppSettings");
         break;
-      case 'about':
-        navigation.navigate('About');
+      case "about":
+        navigation.navigate("About");
         break;
       default:
         break;
@@ -66,31 +61,31 @@ export default function MemberSettings({ navigation }) {
 
   const handleLogout = () => {
     Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
+      t("settings.logout"),
+      t("settings.logoutConfirm"),
       [
         {
-          text: 'Cancel',
-          style: 'cancel',
+          text: t("common.cancel"),
+          style: "cancel",
         },
         {
-          text: 'Logout',
-          style: 'destructive',
+          text: t("settings.logout"),
+          style: "destructive",
           onPress: async () => {
             try {
               await logout();
               navigation.reset({
                 index: 0,
-                routes: [{ name: 'Login' }],
+                routes: [{ name: "Login" }],
               });
             } catch (error) {
-              console.error('Logout error:', error);
-              Alert.alert('Error', 'Failed to logout. Please try again.');
+              console.error("Logout error:", error);
+              Alert.alert(t("common.error"), t("settings.logoutFailed"));
             }
           },
         },
       ],
-      { cancelable: true }
+      { cancelable: true },
     );
   };
 
@@ -111,20 +106,20 @@ export default function MemberSettings({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.title}>{t("settings.title")}</Text>
       </View>
 
-      <View style={styles.section}>
-        {settingsItems.map(renderSettingItem)}
-      </View>
+      <View style={styles.section}>{settingsItems.map(renderSettingItem)}</View>
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Icon name="logout" size={24} color="#FF3B30" />
-        <Text style={styles.logoutText}>Logout</Text>
+        <Text style={styles.logoutText}>{t("settings.logout")}</Text>
       </TouchableOpacity>
 
       <View style={styles.versionContainer}>
-        <Text style={styles.versionText}>Version {Constants.expoConfig?.version || '1.0.1'}</Text>
+        <Text style={styles.versionText}>
+          {t("settings.version")} {Constants.expoConfig?.version || "1.0.1"}
+        </Text>
       </View>
     </View>
   );
@@ -133,66 +128,66 @@ export default function MemberSettings({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: "#F2F2F7",
     marginTop: 30,
   },
   header: {
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   section: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     marginTop: 8,
   },
   settingItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   iconContainer: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 12,
   },
   settingTitle: {
     flex: 1,
     fontSize: 16,
-    color: '#000000',
+    color: "#000000",
   },
   logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
     marginTop: 8,
     padding: 16,
   },
   logoutText: {
     fontSize: 16,
-    color: '#FF3B30',
+    color: "#FF3B30",
     marginLeft: 8,
   },
   versionContainer: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 16,
     left: 0,
     right: 0,
-    alignItems: 'center',
+    alignItems: "center",
   },
   versionText: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: "#8E8E93",
   },
-}); 
+});

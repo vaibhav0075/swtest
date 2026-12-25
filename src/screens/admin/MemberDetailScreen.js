@@ -13,10 +13,12 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { useTranslation } from '../../i18n';
 
 const API_URL = 'https://swanidhi-backend.onrender.com/api';
 
 export default function MemberDetailScreen({ route, navigation }) {
+  const { t } = useTranslation();
   const { member: initialMember } = route.params;
   console.log('Initial Member object:', initialMember);
   const [member, setMember] = useState(initialMember);
@@ -39,11 +41,11 @@ export default function MemberDetailScreen({ route, navigation }) {
       if (memberData) {
         setMember(memberData);
       } else {
-        Alert.alert('Error', 'Member not found');
+        Alert.alert(t('common.error'), t('manage.memberDetail.memberNotFound'));
       }
     } catch (error) {
       console.error('Error fetching member data:', error);
-      Alert.alert('Error', 'Failed to fetch member data');
+      Alert.alert(t('common.error'), t('manage.memberDetail.fetchMemberFailed'));
     }
   };
 
@@ -65,7 +67,7 @@ export default function MemberDetailScreen({ route, navigation }) {
       }
     } catch (error) {
       console.error('Error fetching active loans:', error.response || error.message || error);
-      Alert.alert('Error', 'Failed to fetch active loans');
+      Alert.alert(t('common.error'), t('manage.memberDetail.fetchLoansFailed'));
     } finally {
       setLoanLoading(false);
     }
@@ -82,7 +84,7 @@ export default function MemberDetailScreen({ route, navigation }) {
       setInstallments(response.data);
     } catch (error) {
       console.error('Error fetching installments:', error.response || error.message || error);
-      Alert.alert('Error', 'Failed to fetch installments');
+      Alert.alert(t('common.error'), t('manage.memberDetail.fetchInstallmentsFailed'));
     } finally {
       setInstallmentsLoading(false);
     }
@@ -123,28 +125,28 @@ export default function MemberDetailScreen({ route, navigation }) {
       }
     >
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Member Information</Text>
+        <Text style={styles.sectionTitle}>{t('manage.memberDetail.memberInformation')}</Text>
         <View style={styles.infoItem}>
-          <Text style={styles.label}>Name</Text>
+          <Text style={styles.label}>{t('common.name')}</Text>
           <Text style={styles.value}>{member.name}</Text>
         </View>
         <View style={styles.infoItem}>
-          <Text style={styles.label}>Phone</Text>
+          <Text style={styles.label}>{t('common.phone')}</Text>
           <Text style={styles.value}>{member.phone}</Text>
         </View>
         <View style={styles.infoItem}>
-          <Text style={styles.label}>Member ID</Text>
+          <Text style={styles.label}>{t('manage.memberDetail.memberId')}</Text>
           <Text style={styles.value}>{member.memberId}</Text>
         </View>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Active Loan</Text>
+        <Text style={styles.sectionTitle}>{t('manage.memberDetail.activeLoan')}</Text>
         {loanLoading ? (
           <ActivityIndicator size="small" color="#007AFF" />
         ) : activeLoans.length > 0 ? (
           <>
-            <Text style={styles.label}>Select Loan</Text>
+            <Text style={styles.label}>{t('manage.memberDetail.selectLoan')}</Text>
             <View style={styles.selectBox}>
               <Picker
                 selectedValue={selectedLoan ? selectedLoan._id : ''}
@@ -164,39 +166,39 @@ export default function MemberDetailScreen({ route, navigation }) {
             {selectedLoan && (
               <>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Original Amount</Text>
+                  <Text style={styles.label}>{t('manage.memberDetail.originalAmount')}</Text>
                   <Text style={styles.value}>₹{selectedLoan.amount}</Text>
                 </View>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Deduction (2%)</Text>
+                  <Text style={styles.label}>{t('manage.memberDetail.deduction')}</Text>
                   <Text style={styles.value}>₹{selectedLoan.deduction}</Text>
                 </View>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Net Amount</Text>
+                  <Text style={styles.label}>{t('manage.memberDetail.netAmount')}</Text>
                   <Text style={styles.value}>₹{selectedLoan.netAmount}</Text>
                 </View>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Interest Rate</Text>
+                  <Text style={styles.label}>{t('manage.memberDetail.interestRate')}</Text>
                   <Text style={styles.value}>{selectedLoan.interestRate}%</Text>
                 </View>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Outstanding Amount</Text>
+                  <Text style={styles.label}>{t('manage.memberDetail.outstandingAmount')}</Text>
                   <Text style={styles.value}>₹{selectedLoan.outstanding}</Text>
                 </View>
                 <View style={styles.infoItem}>
-                  <Text style={styles.label}>Date</Text>
+                  <Text style={styles.label}>{t('common.date')}</Text>
                   <Text style={styles.value}>{new Date(selectedLoan.date).toLocaleDateString()}</Text>
                 </View>
               </>
             )}
           </>
         ) : (
-          <Text style={styles.noData}>No active loan</Text>
+          <Text style={styles.noData}>{t('manage.memberDetail.noActiveLoan')}</Text>
         )}
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Recent Installments</Text>
+        <Text style={styles.sectionTitle}>{t('manage.memberDetail.recentInstallments')}</Text>
         {installmentsLoading ? (
           <ActivityIndicator size="small" color="#007AFF" />
         ) : installments.length > 0 ? (
@@ -210,18 +212,18 @@ export default function MemberDetailScreen({ route, navigation }) {
               </View>
             ))}
             <View style={styles.infoItem}>
-              <Text style={styles.label}>Total Installments</Text>
+              <Text style={styles.label}>{t('manage.memberDetail.totalInstallments')}</Text>
               <Text style={styles.value}>{installments.length}</Text>
             </View>
             <View style={styles.infoItem}>
-              <Text style={styles.label}>Total Amount</Text>
+              <Text style={styles.label}>{t('manage.memberDetail.totalAmount')}</Text>
               <Text style={styles.value}>
                 ₹{installments.reduce((sum, inst) => sum + inst.amount, 0)}
               </Text>
             </View>
           </>
         ) : (
-          <Text style={styles.noData}>No installments recorded</Text>
+          <Text style={styles.noData}>{t('manage.memberDetail.noInstallments')}</Text>
         )}
       </View>
 
@@ -234,7 +236,7 @@ export default function MemberDetailScreen({ route, navigation }) {
             memberName: member.name
           })}
         >
-          <Text style={styles.actionButtonText}>View Loan History</Text>
+          <Text style={styles.actionButtonText}>{t('manage.memberDetail.viewLoanHistory')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionButton, styles.historyButton]}
@@ -244,7 +246,7 @@ export default function MemberDetailScreen({ route, navigation }) {
             memberName: member.name
           })}
         >
-          <Text style={styles.actionButtonText}>View Installment History</Text>
+          <Text style={styles.actionButtonText}>{t('manage.memberDetail.viewInstallmentHistory')}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

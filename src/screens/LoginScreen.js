@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../i18n';
 
 export default function LoginScreen({ navigation }) {
   const [phone, setPhone] = useState('');
@@ -21,6 +22,9 @@ export default function LoginScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const { loginByPhone, loading, biometricsEnabled, toggleBiometrics, storedCredentials } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
+  const { t, language, setLanguage } = useTranslation();
+
+  const toggleLanguage = () => setLanguage(language === 'en' ? 'hi' : 'en');
 
   useFocusEffect(
     useCallback(() => {
@@ -39,8 +43,8 @@ export default function LoginScreen({ navigation }) {
   const handleBiometricLogin = async () => {
     try {
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Login to Swanidhi',
-        fallbackLabel: 'Use Password',
+        promptMessage: t('auth.biometricPrompt'),
+        fallbackLabel: t('auth.biometricFallback'),
       });
 
       if (result.success) {
@@ -48,7 +52,7 @@ export default function LoginScreen({ navigation }) {
           try {
             await loginByPhone(storedCredentials.phone, storedCredentials.password);
           } catch (error) {
-            Alert.alert('Error', 'Auto-login failed. Please login manually.');
+            Alert.alert(t('common.error'), t('auth.autoLoginFailed'));
           }
         } else if (phone && password) {
           handleLogin();
@@ -69,20 +73,20 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     if (!phone || !password) {
-      Alert.alert('Error', 'Please enter both phone number and password');
+      Alert.alert(t('common.error'), t('auth.enterBoth'));
       return;
     }
 
     try {
       const result = await loginByPhone(phone, password);
-      
+
       // If user data is returned, login was successful
       // The AppNavigator will automatically handle routing based on user state
       if (result && result.id) {
         // No need to navigate manually - AppNavigator will handle it
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Invalid credentials');
+      Alert.alert(t('common.error'), error.response?.data?.message || t('auth.invalidCredentials'));
     }
   };
 
@@ -101,11 +105,18 @@ export default function LoginScreen({ navigation }) {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
     >
-      <Text style={styles.title}>Swanidhi</Text>
+      <View style={styles.langRow}>
+        <TouchableOpacity style={styles.langButton} onPress={toggleLanguage}>
+          <Ionicons name="language" size={16} color="#007AFF" />
+          <Text style={styles.langText}>{language === 'en' ? 'हिंदी' : 'English'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.title}>{t('auth.appName')}</Text>
       <View style={styles.inputContainer}>
         <TextInput
           style={[styles.input, { color: 'black' }]}
-          placeholder="Phone Number"
+          placeholder={t('auth.phoneNumber')}
           placeholderTextColor="black"
           value={phone}
           onChangeText={setPhone}
@@ -116,7 +127,7 @@ export default function LoginScreen({ navigation }) {
         <View style={styles.passwordContainer}>
           <TextInput
             style={[styles.input, styles.passwordInput, { color: 'black' }]}
-            placeholder="Password"
+            placeholder={t('auth.password')}
             placeholderTextColor="black"
             value={password}
             onChangeText={setPassword}
@@ -143,7 +154,7 @@ export default function LoginScreen({ navigation }) {
               <Ionicons name="finger-print" size={24} color="white" style={{ marginRight: 10 }} />
             )}
             <Text style={styles.buttonText}>
-              {loading ? 'Logging in...' : 'Login'}
+              {loading ? t('auth.loggingIn') : t('auth.login')}
             </Text>
           </View>
         </TouchableOpacity>
@@ -159,6 +170,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     backgroundColor: '#f5f5f5',
+  },
+  langRow: {
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'flex-end',
+    marginBottom: 10,
+  },
+  langButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
+  },
+  langText: {
+    marginLeft: 6,
+    fontSize: 13,
+    color: '#007AFF',
+    fontWeight: '600',
   },
   title: {
     fontSize: 32,
@@ -231,4 +264,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-}); 
+});

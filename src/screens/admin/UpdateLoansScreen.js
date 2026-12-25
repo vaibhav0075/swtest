@@ -16,8 +16,10 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { loansAPI, membersAPI } from '../../services/api';
+import { useTranslation } from '../../i18n';
 
 export default function UpdateLoansScreen({ navigation }) {
+  const { t } = useTranslation();
   const [selectedMember, setSelectedMember] = useState(null);
   const [loanRepayment, setLoanRepayment] = useState('');
   const [interest, setInterest] = useState('');
@@ -94,7 +96,7 @@ export default function UpdateLoansScreen({ navigation }) {
       setActiveLoans(actives);
       
       if (actives.length === 0) {
-        Alert.alert('No Active Loans', `${member.name} has no active loans.`);
+        Alert.alert(t('manage.updateLoans.noActiveLoans'), t('manage.updateLoans.noActiveLoansMessage', { name: member.name }));
       } else if (actives.length === 1) {
         setSelectedLoan(actives[0]);
         // Auto-calculate interest for single loan
@@ -108,7 +110,7 @@ export default function UpdateLoansScreen({ navigation }) {
     } catch (e) {
       setActiveLoans([]);
       setSelectedLoan(null);
-      Alert.alert('Error', 'Failed to fetch loans for this member.');
+      Alert.alert(t('common.error'), t('manage.updateLoans.fetchLoansFailed'));
     }
   };
 
@@ -118,24 +120,24 @@ export default function UpdateLoansScreen({ navigation }) {
       onPress={() => checkActiveLoan(item)}
     >
       <Text style={styles.memberName}>{item.name}</Text>
-      <Text style={styles.memberId}>ID: {item.memberId}</Text>
+      <Text style={styles.memberId}>{t('manage.updateLoans.idLabel', { id: item.memberId })}</Text>
     </TouchableOpacity>
   );
 
   const handleLoanUpdate = async () => {
     if (!selectedMember) {
-      Alert.alert('Error', 'Please select a member');
+      Alert.alert(t('common.error'), t('manage.updateLoans.selectMemberError'));
       return;
     }
 
     if (!loanRepayment && activeLoans.length <= 1) {
-      Alert.alert('Error', 'Please enter loan repayment amount');
+      Alert.alert(t('common.error'), t('manage.updateLoans.enterRepaymentError'));
       return;
     }
 
     const repaymentAmount = parseFloat(loanRepayment);
     if ((isNaN(repaymentAmount) || repaymentAmount < 0)) {
-      Alert.alert('Error', 'Please enter a valid repayment amount (0 or greater)');
+      Alert.alert(t('common.error'), t('manage.updateLoans.invalidRepaymentError'));
       return;
     }
 
@@ -150,12 +152,12 @@ export default function UpdateLoansScreen({ navigation }) {
         );
 
         const successMessage = (Number(repaymentAmount) === 0)
-          ? 'Interest distributed for all active loans'
-          : 'Repayment allocated across loans and interest distributed';
+          ? t('manage.updateLoans.interestDistributedAll')
+          : t('manage.updateLoans.repaymentAllocated');
 
-        Alert.alert('Success', successMessage, [
+        Alert.alert(t('common.success'), successMessage, [
           { 
-            text: 'OK', 
+            text: t('common.ok'), 
             onPress: () => {
               setLoanRepayment('');
               setInterest('');
@@ -172,11 +174,11 @@ export default function UpdateLoansScreen({ navigation }) {
       } else {
         // Single loan flow: requires a selected loan
         if (!selectedLoan) {
-          Alert.alert('Error', 'Please select a loan');
+          Alert.alert(t('common.error'), t('manage.updateLoans.selectLoanError'));
           return;
         }
         if (repaymentAmount > selectedLoan.outstanding) {
-          Alert.alert('Error', 'Repayment amount cannot exceed outstanding amount');
+          Alert.alert(t('common.error'), t('manage.updateLoans.repaymentExceeds'));
           return;
         }
 
@@ -188,12 +190,12 @@ export default function UpdateLoansScreen({ navigation }) {
         );
 
         const successMessage = repaymentAmount === 0 
-          ? 'Interest distributed successfully (no repayment recorded)' 
-          : 'Loan repayment recorded successfully';
+          ? t('manage.updateLoans.interestDistributedOnly')
+          : t('manage.updateLoans.repaymentRecorded');
 
-        Alert.alert('Success', successMessage, [
+        Alert.alert(t('common.success'), successMessage, [
           { 
-            text: 'OK', 
+            text: t('common.ok'), 
             onPress: () => {
               setLoanRepayment('');
               setInterest('');
@@ -209,7 +211,7 @@ export default function UpdateLoansScreen({ navigation }) {
         ]);
       }
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to update loan');
+      Alert.alert(t('common.error'), error.response?.data?.message || t('manage.updateLoans.updateFailed'));
     } finally {
       setLoading(false);
     }
@@ -239,7 +241,7 @@ export default function UpdateLoansScreen({ navigation }) {
       {/* Last Updated Section */}
       {lastUpdatedMember && (
         <View style={styles.lastUpdatedSection}>
-          <Text style={styles.lastUpdatedText}>Last updated: {lastUpdatedMember.name}</Text>
+          <Text style={styles.lastUpdatedText}>{t('manage.updateLoans.lastUpdated', { name: lastUpdatedMember.name })}</Text>
         </View>
       )}
       
@@ -247,12 +249,12 @@ export default function UpdateLoansScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={28} color="#007AFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>Update Loans</Text>
+        <Text style={styles.title}>{t('manage.updateLoans.title')}</Text>
       </View>
       
       {/* Member selection */}
       <TouchableOpacity style={styles.selectBox} onPress={() => setShowMemberModal(true)}>
-        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : 'Select Member'}</Text>
+        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : t('manage.updateLoans.selectMember')}</Text>
         <Icon name="chevron-down" size={24} color="#007AFF" />
       </TouchableOpacity>
 
@@ -264,7 +266,7 @@ export default function UpdateLoansScreen({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Select Member</Text>
+            <Text style={styles.modalTitle}>{t('manage.updateLoans.selectMember')}</Text>
             {membersLoading ? (
               <ActivityIndicator size="large" color="#007AFF" />
             ) : (
@@ -276,7 +278,7 @@ export default function UpdateLoansScreen({ navigation }) {
               />
             )}
             <TouchableOpacity style={styles.closeModalBtn} onPress={() => setShowMemberModal(false)}>
-              <Text style={styles.closeModalText}>Close</Text>
+              <Text style={styles.closeModalText}>{t('common.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -287,10 +289,10 @@ export default function UpdateLoansScreen({ navigation }) {
         <>
           {activeLoans.length === 1 && (
             <>
-              <Text style={styles.label}>Select Loan</Text>
+              <Text style={styles.label}>{t('manage.updateLoans.selectLoan')}</Text>
               <TouchableOpacity style={styles.selectBox} onPress={() => setShowLoanModal(true)}>
                 <Text style={styles.selectText}>
-                  {selectedLoan ? `₹${selectedLoan.amount} (Outstanding: ₹${selectedLoan.outstanding})` : 'Select Loan'}
+                  {selectedLoan ? t('manage.updateLoans.loanOptionLabel', { amount: selectedLoan.amount, outstanding: selectedLoan.outstanding }) : t('manage.updateLoans.selectLoan')}
                 </Text>
                 <Icon name="chevron-down" size={24} color="#007AFF" />
               </TouchableOpacity>
@@ -306,7 +308,7 @@ export default function UpdateLoansScreen({ navigation }) {
           >
             <View style={styles.modalOverlay}>
               <View style={styles.modalContent}>
-                <Text style={styles.modalTitle}>Select Loan</Text>
+                <Text style={styles.modalTitle}>{t('manage.updateLoans.selectLoan')}</Text>
                 <FlatList
                   data={activeLoans}
                   keyExtractor={item => item._id}
@@ -321,14 +323,14 @@ export default function UpdateLoansScreen({ navigation }) {
                       }}
                     >
                       <Text style={styles.memberName}>₹{item.amount}</Text>
-                      <Text style={styles.memberId}>Outstanding: ₹{item.outstanding}</Text>
-                      <Text style={styles.memberId}>Interest (1%): ₹{(item.outstanding * 0.01).toFixed(2)}</Text>
+                      <Text style={styles.memberId}>{t('manage.updateLoans.outstandingLabel', { value: item.outstanding })}</Text>
+                      <Text style={styles.memberId}>{t('manage.updateLoans.interestLabel', { value: (item.outstanding * 0.01).toFixed(2) })}</Text>
                     </TouchableOpacity>
                   )}
                   contentContainerStyle={{ paddingBottom: 20 }}
                 />
                 <TouchableOpacity style={styles.closeModalBtn} onPress={() => setShowLoanModal(false)}>
-                  <Text style={styles.closeModalText}>Close</Text>
+                  <Text style={styles.closeModalText}>{t('common.close')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -338,25 +340,25 @@ export default function UpdateLoansScreen({ navigation }) {
           {/* Loan details for single loan */}
           {activeLoans.length === 1 && selectedLoan && (
             <View style={styles.loanDetails}>
-              <Text style={styles.loanDetailsTitle}>Loan Details</Text>
+              <Text style={styles.loanDetailsTitle}>{t('manage.updateLoans.loanDetails')}</Text>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Original Amount:</Text>
+                <Text style={styles.detailLabel}>{t('manage.updateLoans.originalAmount')}</Text>
                 <Text style={styles.detailValue}>₹{selectedLoan.amount}</Text>
               </View>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Outstanding Amount:</Text>
+                <Text style={styles.detailLabel}>{t('manage.updateLoans.outstandingAmount')}</Text>
                 <Text style={styles.detailValue}>₹{selectedLoan.outstanding}</Text>
               </View>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Interest Rate:</Text>
-                <Text style={styles.detailValue}>1% per repayment</Text>
+                <Text style={styles.detailLabel}>{t('manage.updateLoans.interestRate')}</Text>
+                <Text style={styles.detailValue}>{t('manage.updateLoans.interestRateValue')}</Text>
               </View>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Interest Amount:</Text>
+                <Text style={styles.detailLabel}>{t('manage.updateLoans.interestAmount')}</Text>
                 <Text style={[styles.detailValue, styles.interestValue]}>₹{(selectedLoan.outstanding * 0.01).toFixed(2)}</Text>
               </View>
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Total Repayments:</Text>
+                <Text style={styles.detailLabel}>{t('manage.updateLoans.totalRepayments')}</Text>
                 <Text style={styles.detailValue}>₹{selectedLoan.repayments?.reduce((sum, r) => sum + (r.amount || 0), 0) || 0}</Text>
               </View>
             </View>
@@ -365,30 +367,30 @@ export default function UpdateLoansScreen({ navigation }) {
           {/* Multiple loans breakdown and totals */}
           {activeLoans.length > 1 && (
             <View style={styles.loanDetails}>
-              <Text style={styles.loanDetailsTitle}>Active Loans Breakdown</Text>
+              <Text style={styles.loanDetailsTitle}>{t('manage.updateLoans.activeLoansBreakdown')}</Text>
               {activeLoans
                 .slice()
                 .sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0))
                 .map((ln) => (
                   <View key={ln._id} style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Loan ₹{ln.amount} | Outstanding ₹{ln.outstanding}</Text>
-                    <Text style={[styles.detailValue, styles.interestValue]}>Int: ₹{(Number(ln.outstanding || 0) * 0.01).toFixed(2)}</Text>
+                    <Text style={styles.detailLabel}>{t('manage.updateLoans.loanBreakdownItem', { amount: ln.amount, outstanding: ln.outstanding })}</Text>
+                    <Text style={[styles.detailValue, styles.interestValue]}>{t('manage.updateLoans.intAbbrev', { value: (Number(ln.outstanding || 0) * 0.01).toFixed(2) })}</Text>
                   </View>
               ))}
               <View style={[styles.detailRow, { marginTop: 6 }] }>
-                <Text style={[styles.detailLabel, { fontWeight: 'bold' }]}>Total Interest (all active loans)</Text>
+                <Text style={[styles.detailLabel, { fontWeight: 'bold' }]}>{t('manage.updateLoans.totalInterestAll')}</Text>
                 <Text style={[styles.detailValue, styles.interestValue]}>₹{totalInterestAllLoans || '0.00'}</Text>
               </View>
               <Text style={[styles.infoText, { textAlign: 'left', marginTop: 8 }]}>
-                Repayment will be applied to oldest loan first. Any remaining amount rolls into the next loan.
+                {t('manage.updateLoans.repaymentNote')}
               </Text>
             </View>
           )}
 
-          <Text style={styles.label}>Loan Repayment Amount</Text>
+          <Text style={styles.label}>{t('manage.updateLoans.repaymentAmountLabel')}</Text>
           <TextInput
             style={[styles.input, { color: 'black' }]}
-            placeholder="Enter loan repayment amount (0 for interest only)"
+            placeholder={t('manage.updateLoans.repaymentPlaceholder')}
             placeholderTextColor="black"
             value={loanRepayment}
             onChangeText={(text) => {
@@ -404,28 +406,27 @@ export default function UpdateLoansScreen({ navigation }) {
             keyboardType="numeric"
           />
 
-          <Text style={styles.label}>Interest Amount (Auto-calculated)</Text>
+          <Text style={styles.label}>{t('manage.updateLoans.interestAmountLabel')}</Text>
           <TextInput
             style={[styles.input, styles.readOnlyInput, { color: 'black' }]}
-            placeholder="Interest will be calculated automatically"
+            placeholder={t('manage.updateLoans.interestPlaceholder')}
             placeholderTextColor="black"
             value={interest}
             editable={false}
           />
 
           <Text style={styles.infoText}>
-            ℹ️ Interest (1% of outstanding per loan) will be distributed equally among all active members.
-            {'\n'}💡 Enter 0 to distribute interest only without recording a repayment. With multiple loans, interest for each loan is distributed.
+            {t('manage.updateLoans.infoText')}
           </Text>
         </>
       )}
 
       {/* Date input (optional) */}
-      <Text style={styles.label}>Date (optional)</Text>
+      <Text style={styles.label}>{t('manage.updateLoans.dateOptional')}</Text>
       <View style={styles.dateInputRow}>
         <TextInput
           style={[styles.input, { flex: 1, marginRight: 8, color: 'black' }]}
-          placeholder="YYYY-MM-DD (leave blank for today)"
+          placeholder={t('manage.updateLoans.datePlaceholder')}
           placeholderTextColor="black"
           value={date}
           onChangeText={setDate}
@@ -449,7 +450,7 @@ export default function UpdateLoansScreen({ navigation }) {
         onPress={handleLoanUpdate}
         disabled={loading || !selectedMember || (!loanRepayment && activeLoans.length <= 1)}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.updateButtonText}>Update Loan</Text>}
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.updateButtonText}>{t('manage.updateLoans.updateLoan')}</Text>}
       </TouchableOpacity>
     </ScrollView>
   );

@@ -1,7 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import axios from 'axios';
-import React, { useCallback, useState } from 'react';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+    useFocusEffect,
+    useNavigation,
+    useRoute,
+} from "@react-navigation/native";
+import axios from "axios";
+import { useCallback, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
@@ -10,13 +14,15 @@ import {
     StyleSheet,
     Text,
     View,
-} from 'react-native';
+} from "react-native";
+import { useTranslation } from "../../i18n";
 
-const API_URL = 'https://swanidhi-backend.onrender.com/api';
+const API_URL = "https://swanidhi-backend.onrender.com/api";
 
 export default function HistoryScreen() {
   const route = useRoute();
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const { memberId, type, memberName } = route.params;
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState([]);
@@ -25,39 +31,42 @@ export default function HistoryScreen() {
   const fetchHistory = async () => {
     try {
       setLoading(true);
-      const token = await AsyncStorage.getItem('token');
+      const token = await AsyncStorage.getItem("token");
       let response;
 
-      if (type === 'loan') {
+      if (type === "loan") {
         response = await axios.get(`${API_URL}/loans/member/${memberId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         // Transform loan data to include repayments
-        const loanHistory = response.data.flatMap(loan => [
+        const loanHistory = response.data.flatMap((loan) => [
           {
             _id: loan._id,
-            type: 'Loan',
+            type: "Loan",
             amount: loan.amount,
             date: loan.date,
-            status: loan.status
+            status: loan.status,
           },
-          ...(loan.repayments || []).map(repayment => ({
+          ...(loan.repayments || []).map((repayment) => ({
             _id: `${loan._id}-repayment-${repayment._id}`,
-            type: 'Repayment',
+            type: "Repayment",
             amount: repayment.amount,
-            date: repayment.date
-          }))
+            date: repayment.date,
+          })),
         ]);
         setHistory(loanHistory);
       } else {
-        response = await axios.get(`${API_URL}/installments/member/${memberId}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        response = await axios.get(
+          `${API_URL}/installments/member/${memberId}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
         setHistory(response.data);
       }
     } catch (error) {
-      console.error('Error fetching history:', error);
-      Alert.alert('Error', 'Failed to fetch history');
+      console.error("Error fetching history:", error);
+      Alert.alert(t("common.error"), t("admin.history.fetchFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -73,7 +82,7 @@ export default function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchHistory();
-    }, [])
+    }, []),
   );
 
   const renderItem = ({ item }) => (
@@ -100,23 +109,26 @@ export default function HistoryScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>
-          {memberName}'s {type === 'loan' ? 'Loan' : 'Installment'} History
+          {t("admin.history.title", {
+            name: memberName,
+            type:
+              type === "loan"
+                ? t("admin.history.loan")
+                : t("admin.history.installment"),
+          })}
         </Text>
       </View>
 
       {history.length === 0 ? (
-        <Text style={styles.noData}>No history available</Text>
+        <Text style={styles.noData}>{t("admin.history.noHistory")}</Text>
       ) : (
         <FlatList
           data={history}
           renderItem={renderItem}
-          keyExtractor={item => item._id}
+          keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContainer}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         />
       )}
@@ -127,15 +139,15 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   header: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 20,
     paddingTop: 40,
     borderBottomLeftRadius: 20,
@@ -143,21 +155,21 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: 'white',
+    fontWeight: "bold",
+    color: "white",
   },
   listContainer: {
     padding: 15,
   },
   historyItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: 'white',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "white",
     padding: 15,
     borderRadius: 10,
     marginBottom: 10,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 2,
@@ -171,23 +183,23 @@ const styles = StyleSheet.create({
   },
   historyType: {
     fontSize: 16,
-    fontWeight: '500',
-    color: '#333',
+    fontWeight: "500",
+    color: "#333",
   },
   historyDate: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
     marginTop: 2,
   },
   historyAmount: {
     fontSize: 16,
-    fontWeight: '500',
-    color: '#007AFF',
+    fontWeight: "500",
+    color: "#007AFF",
   },
   noData: {
-    textAlign: 'center',
-    color: '#666',
-    fontStyle: 'italic',
+    textAlign: "center",
+    color: "#666",
+    fontStyle: "italic",
     padding: 20,
   },
-}); 
+});

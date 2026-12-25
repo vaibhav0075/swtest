@@ -10,23 +10,30 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../i18n';
 import { authAPI, installmentsAPI, loansAPI } from '../../services/api';
 
 const FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'Installment', label: 'Installment' },
-  { id: 'Interest', label: 'Interest' },
-  { id: 'Repayment', label: 'Repayment' },
+  { id: 'all', labelKey: 'member.paymentHistory.filterAll' },
+  { id: 'Installment', labelKey: 'member.paymentHistory.filterInstallment' },
+  { id: 'Interest', labelKey: 'member.paymentHistory.filterInterest' },
+  { id: 'Repayment', labelKey: 'member.paymentHistory.filterRepayment' },
 ];
 
 const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
-const accountLabelFor = (member, fallback) => {
+const accountLabelFor = (member, fallback, t) => {
   if (member?.memberId) {
-    return `${member.name || 'Account'} (${member.memberId})`;
+    return t('member.paymentHistory.accountWithCode', {
+      name: member.name || t('member.paymentHistory.accountLabel'),
+      code: member.memberId,
+    });
   }
   if (fallback?.memberId) {
-    return `${fallback.name || 'Account'} (${fallback.memberId})`;
+    return t('member.paymentHistory.accountWithCode', {
+      name: fallback.name || t('member.paymentHistory.accountLabel'),
+      code: fallback.memberId,
+    });
   }
   return '';
 };
@@ -40,6 +47,7 @@ const isThisMonth = (date) => {
 };
 
 export default function PaymentHistory() {
+  const { t } = useTranslation();
   const { user, accounts, phone } = useAuth();
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState([]);
@@ -47,6 +55,13 @@ export default function PaymentHistory() {
   const [filter, setFilter] = useState('all');
 
   const accountList = accounts?.length > 0 ? accounts : (user ? [user] : []);
+
+  const typeLabel = (type) =>
+    ({
+      Installment: t('member.paymentHistory.filterInstallment'),
+      Repayment: t('member.paymentHistory.filterRepayment'),
+      Interest: t('member.paymentHistory.filterInterest'),
+    })[type] || type;
 
   const fetchPayments = useCallback(async () => {
     try {
@@ -121,10 +136,10 @@ export default function PaymentHistory() {
           amount: payment.amount,
           type: 'Installment',
           date: new Date(payment.date),
-          accountLabel: accountLabelFor(payment.memberId, payment.accountFallback),
+          accountLabel: accountLabelFor(payment.memberId, payment.accountFallback, t),
         })),
         ...loans.flatMap((loan) => {
-          const accountLabel = accountLabelFor(loan.memberId, loan.accountFallback);
+          const accountLabel = accountLabelFor(loan.memberId, loan.accountFallback, t);
           return [
             ...(loan.repayments || []).map((repayment) => ({
               id: `repayment-${repayment._id}`,
@@ -155,13 +170,13 @@ export default function PaymentHistory() {
     } catch (error) {
       console.error('Error fetching payments:', error);
       Alert.alert(
-        'Error',
-        'Failed to load payment history. Please try logging out and logging back in.'
+        t('common.error'),
+        t('member.paymentHistory.loadFailed')
       );
     } finally {
       setLoading(false);
     }
-  }, [user, accounts, phone]);
+  }, [user, accounts, phone, t]);
 
   useEffect(() => {
     fetchPayments();
@@ -181,13 +196,13 @@ export default function PaymentHistory() {
     .filter((payment) => isThisMonth(payment.date))
     .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
-  const filterLabel = FILTERS.find((item) => item.id === filter)?.label || 'All';
+  const filterLabel = t(FILTERS.find((item) => item.id === filter)?.labelKey || 'member.paymentHistory.filterAll');
 
   if (loading && !refreshing) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.loadingText}>Loading payment history...</Text>
+        <Text style={styles.loadingText}>{t('member.paymentHistory.loading')}</Text>
       </View>
     );
   }
@@ -200,20 +215,22 @@ export default function PaymentHistory() {
       }
     >
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Payment History</Text>
+        <Text style={styles.headerTitle}>{t('member.paymentHistory.title')}</Text>
         <Text style={styles.headerSubtitle}>
           {accountList.length > 1
-            ? `All ${accountList.length} accounts`
-            : 'This account'}
+            ? t('member.paymentHistory.allAccounts', { count: accountList.length })
+            : t('member.paymentHistory.thisAccount')}
         </Text>
       </View>
 
       <View style={styles.summaryCard}>
         <Text style={styles.summaryLabel}>
-          {filter === 'all' ? 'Total paid this month' : `${filterLabel} paid this month`}
+          {filter === 'all'
+            ? t('member.paymentHistory.totalPaidThisMonth')
+            : t('member.paymentHistory.filterPaidThisMonth', { label: filterLabel })}
         </Text>
         <Text style={styles.summaryValue}>{formatMoney(paidThisMonth)}</Text>
-        <Text style={styles.summaryNote}>Includes every account</Text>
+        <Text style={styles.summaryNote}>{t('member.paymentHistory.includesEveryAccount')}</Text>
       </View>
 
       <View style={styles.filterRow}>
@@ -226,7 +243,7 @@ export default function PaymentHistory() {
               onPress={() => setFilter(item.id)}
             >
               <Text style={[styles.filterText, selected && styles.filterTextSelected]}>
-                {item.label}
+                {t(item.labelKey)}
               </Text>
             </TouchableOpacity>
           );
@@ -234,16 +251,22 @@ export default function PaymentHistory() {
       </View>
 
       {visiblePayments.length === 0 ? (
-        <Text style={styles.noData}>No {filter === 'all' ? 'payments' : filterLabel.toLowerCase()} yet</Text>
+        <Text style={styles.noData}>
+          {filter === 'all'
+            ? t('member.paymentHistory.noPaymentsAll')
+            : t('member.paymentHistory.noPaymentsType', { type: filterLabel.toLowerCase() })}
+        </Text>
       ) : (
         visiblePayments.map((item) => (
           <View key={item.id} style={styles.paymentItem}>
             <View style={styles.paymentText}>
               <Text style={styles.paymentDate}>
-                {Number.isNaN(item.date?.getTime()) ? 'Date unavailable' : item.date.toLocaleDateString()}
+                {Number.isNaN(item.date?.getTime()) ? t('member.paymentHistory.dateUnavailable') : item.date.toLocaleDateString()}
               </Text>
               <Text style={styles.paymentType}>
-                {item.accountLabel ? `${item.type} · ${item.accountLabel}` : item.type}
+                {item.accountLabel
+                  ? t('member.paymentHistory.typeWithAccount', { type: typeLabel(item.type), account: item.accountLabel })
+                  : typeLabel(item.type)}
               </Text>
             </View>
             <Text style={styles.paymentAmount}>{formatMoney(item.amount)}</Text>

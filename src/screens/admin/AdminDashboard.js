@@ -1,18 +1,42 @@
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { format } from 'date-fns';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, LayoutAnimation, Modal, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useAuth } from '../../context/AuthContext';
-import { useUpdateCheck } from '../../hooks/useUpdateCheck';
-import { expensesAPI, fundAPI, installmentsAPI, loansAPI, membersAPI } from '../../services/api';
+import {
+    useFocusEffect,
+    useNavigation,
+    useRoute,
+} from "@react-navigation/native";
+import { format } from "date-fns";
+import React, { useEffect, useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    LayoutAnimation,
+    Modal,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Switch,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useAuth } from "../../context/AuthContext";
+import { useUpdateCheck } from "../../hooks/useUpdateCheck";
+import { useTranslation } from "../../i18n";
+import {
+    expensesAPI,
+    fundAPI,
+    installmentsAPI,
+    loansAPI,
+    membersAPI,
+} from "../../services/api";
 
 // For Android Emulator
 // const API_URL = 'http://10.0.2.2:5000/api';
 // For iOS Simulator
 // const API_URL = 'http://localhost:5000/api';
 // For physical device (replace with your computer's IP address)
-const API_URL = 'https://swanidhi-backend.onrender.com/api';
+const API_URL = "https://swanidhi-backend.onrender.com/api";
 
 export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
@@ -36,8 +60,8 @@ export default function AdminDashboard() {
   const [calculatedInterest, setCalculatedInterest] = useState(0);
   const [calculatedDeduction, setCalculatedDeduction] = useState(0);
   const [isExpenseModalVisible, setIsExpenseModalVisible] = useState(false);
-  const [expenseAmount, setExpenseAmount] = useState('');
-  const [expenseReason, setExpenseReason] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseReason, setExpenseReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCashInHand, setShowCashInHand] = useState(true);
   const [cashInHand, setCashInHand] = useState(0);
@@ -49,6 +73,7 @@ export default function AdminDashboard() {
   const route = useRoute();
   const { user, logout } = useAuth();
   const { updating, checkForUpdates } = useUpdateCheck();
+  const { t } = useTranslation();
 
   useEffect(() => {
     fetchDashboardData();
@@ -67,20 +92,28 @@ export default function AdminDashboard() {
         // Clear the refresh parameter
         navigation.setParams({ refresh: undefined });
       }
-    }, [route.params?.refresh])
+    }, [route.params?.refresh]),
   );
 
   const fetchDashboardData = async () => {
     try {
       setIsLoading(true);
-      const [fundRes, loansRes, expensesRes, membersRes, installmentsRes, earningsRes, totalInterestRes] = await Promise.all([
+      const [
+        fundRes,
+        loansRes,
+        expensesRes,
+        membersRes,
+        installmentsRes,
+        earningsRes,
+        totalInterestRes,
+      ] = await Promise.all([
         fundAPI.getTotalFund(),
         loansAPI.getAll(),
         expensesAPI.getAll(),
         membersAPI.getAll(),
         installmentsAPI.getAll(),
         fundAPI.getTotalInterestThisMonth(),
-        fundAPI.getTotalInterest()
+        fundAPI.getTotalInterest(),
       ]);
 
       // Use total interest everywhere except for 'This Month's Interest'
@@ -88,15 +121,21 @@ export default function AdminDashboard() {
       const totalMembers = membersRes.data.length || 1;
       setEarningsDistribution({
         totalAmount: totalInterest,
-        perMemberAmount: totalInterest / totalMembers
+        perMemberAmount: totalInterest / totalMembers,
       });
 
       // Calculate base fund from installments
-      const totalInstallments = installmentsRes.data.reduce((sum, inst) => sum + (inst.amount || 0), 0);
+      const totalInstallments = installmentsRes.data.reduce(
+        (sum, inst) => sum + (inst.amount || 0),
+        0,
+      );
       setBaseFund(totalInstallments);
 
       // Calculate total expenses
-      const calculatedExpenses = expensesRes.data.reduce((sum, e) => sum + (e.amount || 0), 0);
+      const calculatedExpenses = expensesRes.data.reduce(
+        (sum, e) => sum + (e.amount || 0),
+        0,
+      );
       setTotalExpenses(calculatedExpenses);
 
       // Calculate deduction from loans
@@ -110,24 +149,41 @@ export default function AdminDashboard() {
       setTotalInterest(totalInterest);
 
       // Total fund is base fund + total interest + deduction - expenses
-      const totalFundAmount = totalInstallments + totalInterest + calculatedDeduction - calculatedExpenses;
+      const totalFundAmount =
+        totalInstallments +
+        totalInterest +
+        calculatedDeduction -
+        calculatedExpenses;
       setTotalFund(totalFundAmount);
       setFund(totalFundAmount);
 
       setTotalMembers(totalMembers);
 
       // Get today's date string (YYYY-MM-DD)
-      const todayStr = format(new Date(), 'yyyy-MM-dd');
+      const todayStr = format(new Date(), "yyyy-MM-dd");
       // Find all activities
-      const allLoans = loansRes.data.map(loan => ({ type: 'Loan Approved', date: loan.date, details: loan }));
-      const allRepayments = loansRes.data.flatMap(loan =>
-        (loan.repayments || []).map(r => ({ type: 'Repayment', date: r.date, details: { ...r, loan } }))
+      const allLoans = loansRes.data.map((loan) => ({
+        type: "Loan Approved",
+        date: loan.date,
+        details: loan,
+      }));
+      const allRepayments = loansRes.data.flatMap((loan) =>
+        (loan.repayments || []).map((r) => ({
+          type: "Repayment",
+          date: r.date,
+          details: { ...r, loan },
+        })),
       );
-      const allExpenses = expensesRes.data.map(exp => ({ type: 'Expense Added', date: exp.date, details: exp }));
-      const allInstallments = installmentsRes.data.map(inst => ({ 
-        type: 'Installment Added', 
-        date: typeof inst.date === 'string' ? inst.date : inst.date.toISOString(), 
-        details: inst 
+      const allExpenses = expensesRes.data.map((exp) => ({
+        type: "Expense Added",
+        date: exp.date,
+        details: exp,
+      }));
+      const allInstallments = installmentsRes.data.map((inst) => ({
+        type: "Installment Added",
+        date:
+          typeof inst.date === "string" ? inst.date : inst.date.toISOString(),
+        details: inst,
       }));
 
       // Combine and label activities
@@ -142,7 +198,9 @@ export default function AdminDashboard() {
       setRecentActivities(activities);
 
       // Get today's activities count
-      const todayActivities = activities.filter(a => a.date && a.date.slice(0, 10) === todayStr);
+      const todayActivities = activities.filter(
+        (a) => a.date && a.date.slice(0, 10) === todayStr,
+      );
       setTodayActivitiesCount(todayActivities.length);
 
       // Calculate share value using the perMemberAmount from total interest
@@ -150,29 +208,36 @@ export default function AdminDashboard() {
       const deductionPerMember = calculatedDeduction / totalMembers;
       const expensesPerMember = calculatedExpenses / totalMembers;
       const baseShareValue = totalInstallments / totalMembers;
-      setShareValue(baseShareValue + interestPerMember + deductionPerMember - expensesPerMember);
+      setShareValue(
+        baseShareValue +
+          interestPerMember +
+          deductionPerMember -
+          expensesPerMember,
+      );
 
       // Calculate total loans using outstanding amounts
-      const totalLoans = loansRes.data.reduce((sum, l) => sum + (l.outstanding || 0), 0);
+      const totalLoans = loansRes.data.reduce(
+        (sum, l) => sum + (l.outstanding || 0),
+        0,
+      );
       setTotalLoans(totalLoans);
       const cashInHandValue = totalFundAmount - totalLoans;
       setCashInHand(cashInHandValue);
 
       // Set this month's interest for the 'This Month's Interest' section only
       setCalculatedInterest(earningsRes.data?.totalInterestThisMonth || 0);
-
     } catch (err) {
       // Check for 401 Unauthorized error specifically
       if (err.response && err.response.status === 401) {
-        console.log('AdminDashboard: 401 Unauthorized, logging out.');
+        console.log("AdminDashboard: 401 Unauthorized, logging out.");
         logout();
         navigation.reset({
           index: 0,
-          routes: [{ name: 'Login' }],
+          routes: [{ name: "Login" }],
         });
       } else {
-        setError('Failed to load dashboard data');
-        console.error('Dashboard data error:', err);
+        setError(t("admin.dashboard.failedToLoad"));
+        console.error("Dashboard data error:", err);
       }
     } finally {
       setIsLoading(false);
@@ -192,13 +257,13 @@ export default function AdminDashboard() {
 
   const handleAddExpense = async () => {
     if (!expenseAmount || !expenseReason) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t("common.error"), t("admin.dashboard.fillAllFields"));
       return;
     }
 
     const amount = parseFloat(expenseAmount);
     if (isNaN(amount) || amount <= 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
+      Alert.alert(t("common.error"), t("admin.dashboard.enterValidAmount"));
       return;
     }
 
@@ -206,21 +271,21 @@ export default function AdminDashboard() {
       setIsSubmitting(true);
       await expensesAPI.create({
         amount,
-        reason: expenseReason
+        reason: expenseReason,
       });
 
       // Clear form and close modal
-      setExpenseAmount('');
-      setExpenseReason('');
+      setExpenseAmount("");
+      setExpenseReason("");
       setIsExpenseModalVisible(false);
 
       // Refresh dashboard data
       fetchDashboardData();
 
-      Alert.alert('Success', 'Expense added successfully');
+      Alert.alert(t("common.success"), t("admin.dashboard.expenseAdded"));
     } catch (error) {
-      console.error('Add expense error:', error);
-      Alert.alert('Error', 'Failed to add expense');
+      console.error("Add expense error:", error);
+      Alert.alert(t("common.error"), t("admin.dashboard.expenseAddFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -247,38 +312,48 @@ export default function AdminDashboard() {
       {updating && (
         <View style={styles.updateOverlay}>
           <ActivityIndicator size="large" color="#FFFFFF" />
-          <Text style={styles.updateText}>Updating...</Text>
+          <Text style={styles.updateText}>{t("admin.dashboard.updating")}</Text>
         </View>
       )}
-      <ScrollView 
+      <ScrollView
         style={styles.container}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#007AFF']}
+            colors={["#007AFF"]}
           />
         }
       >
         {/* Dashboard Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Admin Dashboard</Text>
+          <Text style={styles.headerTitle}>{t("admin.dashboard.title")}</Text>
           <Text style={styles.headerSubtitle}>
-            Welcome, {user?.name || 'Admin'}
+            {t("admin.dashboard.welcome", {
+              name: user?.name || t("admin.dashboard.admin"),
+            })}
           </Text>
         </View>
 
         {/* Cash in Hand / Total Fund Section with Toggle */}
         <View style={styles.section}>
           <View style={styles.row}>
-            <Text style={styles.sectionTitle}>{showCashInHand ? 'Cash in Hand' : 'Total Fund'}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ marginRight: 8, color: '#666', fontSize: 14 }}>{showCashInHand ? 'Show Total Fund' : 'Show Cash in Hand'}</Text>
+            <Text style={styles.sectionTitle}>
+              {showCashInHand
+                ? t("admin.dashboard.cashInHand")
+                : t("admin.dashboard.totalFund")}
+            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text style={{ marginRight: 8, color: "#666", fontSize: 14 }}>
+                {showCashInHand
+                  ? t("admin.dashboard.showTotalFund")
+                  : t("admin.dashboard.showCashInHand")}
+              </Text>
               <Switch
                 value={!showCashInHand}
                 onValueChange={() => setShowCashInHand((prev) => !prev)}
-                thumbColor={showCashInHand ? '#007AFF' : '#34C759'}
-                trackColor={{ false: '#ccc', true: '#007AFF' }}
+                thumbColor={showCashInHand ? "#007AFF" : "#34C759"}
+                trackColor={{ false: "#ccc", true: "#007AFF" }}
               />
             </View>
           </View>
@@ -286,46 +361,90 @@ export default function AdminDashboard() {
             {isLoading ? (
               <ActivityIndicator size="small" color="#007AFF" />
             ) : (
-              <Text style={styles.shareValueText}>₹{(showCashInHand ? cashInHand : totalFund).toFixed(2)}</Text>
+              <Text style={styles.shareValueText}>
+                ₹{(showCashInHand ? cashInHand : totalFund).toFixed(2)}
+              </Text>
             )}
           </View>
           <View style={styles.breakupContainer}>
             {showCashInHand ? (
               <>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>Total Fund</Text>
-                  <Text style={styles.breakupValue}>₹{totalFund.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.totalFund")}
+                  </Text>
+                  <Text style={styles.breakupValue}>
+                    ₹{totalFund.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>- Total Loans</Text>
-                  <Text style={[styles.breakupValue, styles.negativeValue]}>- ₹{totalLoans.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.minusTotalLoans")}
+                  </Text>
+                  <Text style={[styles.breakupValue, styles.negativeValue]}>
+                    - ₹{totalLoans.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>= Cash in Hand</Text>
-                  <Text style={[styles.breakupValue, { color: '#007AFF', fontWeight: 'bold' }]}>₹{cashInHand.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.equalsCashInHand")}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakupValue,
+                      { color: "#007AFF", fontWeight: "bold" },
+                    ]}
+                  >
+                    ₹{cashInHand.toFixed(2)}
+                  </Text>
                 </View>
               </>
             ) : (
               <>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>Base Fund (Installments)</Text>
-                  <Text style={styles.breakupValue}>₹{baseFund.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.baseFundInstallments")}
+                  </Text>
+                  <Text style={styles.breakupValue}>
+                    ₹{baseFund.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>+ Interest (1% from repayments)</Text>
-                  <Text style={[styles.breakupValue, styles.positiveValue]}>+ ₹{interestFromLoans.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.interestFromRepayments")}
+                  </Text>
+                  <Text style={[styles.breakupValue, styles.positiveValue]}>
+                    + ₹{interestFromLoans.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>+ Deduction (2% from loans)</Text>
-                  <Text style={[styles.breakupValue, styles.positiveValue]}>+ ₹{deductionFromLoans.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.deductionFromLoans")}
+                  </Text>
+                  <Text style={[styles.breakupValue, styles.positiveValue]}>
+                    + ₹{deductionFromLoans.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>- Expenses</Text>
-                  <Text style={[styles.breakupValue, styles.negativeValue]}>- ₹{totalExpenses.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.minusExpenses")}
+                  </Text>
+                  <Text style={[styles.breakupValue, styles.negativeValue]}>
+                    - ₹{totalExpenses.toFixed(2)}
+                  </Text>
                 </View>
                 <View style={styles.breakupRow}>
-                  <Text style={styles.breakupLabel}>= Total Fund</Text>
-                  <Text style={[styles.breakupValue, { color: '#007AFF', fontWeight: 'bold' }]}>₹{totalFund.toFixed(2)}</Text>
+                  <Text style={styles.breakupLabel}>
+                    {t("admin.dashboard.equalsTotalFund")}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.breakupValue,
+                      { color: "#007AFF", fontWeight: "bold" },
+                    ]}
+                  >
+                    ₹{totalFund.toFixed(2)}
+                  </Text>
                 </View>
               </>
             )}
@@ -335,32 +454,54 @@ export default function AdminDashboard() {
         {/* Value of Share Section */}
         <View style={styles.section}>
           <View style={styles.row}>
-            <Text style={styles.sectionTitle}>Share Value</Text>
+            <Text style={styles.sectionTitle}>
+              {t("admin.dashboard.shareValue")}
+            </Text>
           </View>
           <View style={styles.valueRow}>
             {isLoading ? (
               <ActivityIndicator size="small" color="#007AFF" />
             ) : (
-              <Text style={styles.shareValueText}>₹{shareValue.toFixed(2)}</Text>
+              <Text style={styles.shareValueText}>
+                ₹{shareValue.toFixed(2)}
+              </Text>
             )}
           </View>
-          <Text style={styles.valueLabel}>Per Member Share</Text>
+          <Text style={styles.valueLabel}>
+            {t("admin.dashboard.perMemberShare")}
+          </Text>
           <View style={styles.breakupContainer}>
             <View style={styles.breakupRow}>
-              <Text style={styles.breakupLabel}>Base Share</Text>
-              <Text style={styles.breakupValue}>₹{(baseFund / totalMembers || 0).toFixed(2)}</Text>
+              <Text style={styles.breakupLabel}>
+                {t("admin.dashboard.baseShare")}
+              </Text>
+              <Text style={styles.breakupValue}>
+                ₹{(baseFund / totalMembers || 0).toFixed(2)}
+              </Text>
             </View>
             <View style={styles.breakupRow}>
-              <Text style={styles.breakupLabel}>+ Interest Share</Text>
-              <Text style={[styles.breakupValue, styles.positiveValue]}>+ ₹{(interestFromLoans / totalMembers || 0).toFixed(2)}</Text>
+              <Text style={styles.breakupLabel}>
+                {t("admin.dashboard.interestShare")}
+              </Text>
+              <Text style={[styles.breakupValue, styles.positiveValue]}>
+                + ₹{(interestFromLoans / totalMembers || 0).toFixed(2)}
+              </Text>
             </View>
             <View style={styles.breakupRow}>
-              <Text style={styles.breakupLabel}>+ Deduction Share</Text>
-              <Text style={[styles.breakupValue, styles.positiveValue]}>+ ₹{(deductionFromLoans / totalMembers || 0).toFixed(2)}</Text>
+              <Text style={styles.breakupLabel}>
+                {t("admin.dashboard.deductionShare")}
+              </Text>
+              <Text style={[styles.breakupValue, styles.positiveValue]}>
+                + ₹{(deductionFromLoans / totalMembers || 0).toFixed(2)}
+              </Text>
             </View>
             <View style={styles.breakupRow}>
-              <Text style={styles.breakupLabel}>- Shared Expense</Text>
-              <Text style={[styles.breakupValue, styles.negativeValue]}>- ₹{(totalExpenses / totalMembers || 0).toFixed(2)}</Text>
+              <Text style={styles.breakupLabel}>
+                {t("admin.dashboard.sharedExpense")}
+              </Text>
+              <Text style={[styles.breakupValue, styles.negativeValue]}>
+                - ₹{(totalExpenses / totalMembers || 0).toFixed(2)}
+              </Text>
             </View>
           </View>
         </View>
@@ -368,34 +509,62 @@ export default function AdminDashboard() {
         {/* Total Interest Section */}
         <View style={styles.section}>
           <View style={styles.row}>
-            <Text style={styles.sectionTitle}>Total Interest</Text>
+            <Text style={styles.sectionTitle}>
+              {t("admin.dashboard.totalInterest")}
+            </Text>
           </View>
           <View style={styles.valueRow}>
             {isLoading ? (
               <ActivityIndicator size="small" color="#007AFF" />
             ) : (
-              <Text style={styles.shareValueText}>₹{(totalInterest + deductionFromLoans).toFixed(2)}</Text>
+              <Text style={styles.shareValueText}>
+                ₹{(totalInterest + deductionFromLoans).toFixed(2)}
+              </Text>
             )}
           </View>
-          <Text style={styles.valueLabel}>Total Interest</Text>
+          <Text style={styles.valueLabel}>
+            {t("admin.dashboard.totalInterest")}
+          </Text>
           <View style={styles.breakupRow}>
-            <Text style={styles.breakupLabel}>1% Interest from Loans</Text>
-            <Text style={styles.breakupValue}>₹{interestFromLoans.toFixed(2)}</Text>
+            <Text style={styles.breakupLabel}>
+              {t("admin.dashboard.interestFromLoans")}
+            </Text>
+            <Text style={styles.breakupValue}>
+              ₹{interestFromLoans.toFixed(2)}
+            </Text>
           </View>
           <View style={styles.breakupRow}>
-            <Text style={styles.breakupLabel}>2% Deduction from Loans</Text>
-            <Text style={styles.breakupValue}>₹{deductionFromLoans.toFixed(2)}</Text>
+            <Text style={styles.breakupLabel}>
+              {t("admin.dashboard.deductionFromLoans")}
+            </Text>
+            <Text style={styles.breakupValue}>
+              ₹{deductionFromLoans.toFixed(2)}
+            </Text>
           </View>
-          <Text style={[styles.valueLabel, { marginTop: 10, fontSize: 12, color: '#666' }]}>
-            Note: Both interest and deduction are added equally to all members' share values
+          <Text
+            style={[
+              styles.valueLabel,
+              { marginTop: 10, fontSize: 12, color: "#666" },
+            ]}
+          >
+            {t("admin.dashboard.interestNote")}
           </Text>
         </View>
 
         {/* Recent Activities Section */}
         <View style={styles.section}>
           <View style={styles.row}>
-            <Text style={styles.sectionTitle}>Recent Activities</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Activities', { activities: recentActivities })} style={styles.arrowBtn}>
+            <Text style={styles.sectionTitle}>
+              {t("admin.dashboard.recentActivities")}
+            </Text>
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate("Activities", {
+                  activities: recentActivities,
+                })
+              }
+              style={styles.arrowBtn}
+            >
               <Icon name="chevron-right" size={28} color="#007AFF" />
             </TouchableOpacity>
           </View>
@@ -403,7 +572,11 @@ export default function AdminDashboard() {
             {isLoading ? (
               <ActivityIndicator size="small" color="#007AFF" />
             ) : (
-              <Text style={styles.shareValueText}>{todayActivitiesCount} activities today</Text>
+              <Text style={styles.shareValueText}>
+                {t("admin.dashboard.activitiesToday", {
+                  count: todayActivitiesCount,
+                })}
+              </Text>
             )}
           </View>
         </View>
@@ -411,35 +584,62 @@ export default function AdminDashboard() {
         {/* Action Buttons */}
         <View style={styles.actionButtonsContainer}>
           <View style={styles.actionButtonsTopRow}>
-            <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('UpdatePage')}>
-              <Text style={styles.actionButtonText}>Update</Text>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => navigation.navigate("UpdatePage")}
+            >
+              <Text style={styles.actionButtonText}>{t("common.update")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('GiveLoanPage')}>
-              <Text style={styles.actionButtonText}>Give Loan</Text>
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => navigation.navigate("GiveLoanPage")}
+            >
+              <Text style={styles.actionButtonText}>
+                {t("admin.dashboard.giveLoan")}
+              </Text>
             </TouchableOpacity>
           </View>
           <View style={styles.actionButtonsBottomRow}>
-            <TouchableOpacity style={[styles.actionButton, styles.bottomButton]} onPress={() => navigation.navigate('UpdateLoansScreen')}>
-              <Text style={styles.actionButtonText}>Update Loans</Text>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.bottomButton]}
+              onPress={() => navigation.navigate("UpdateLoansScreen")}
+            >
+              <Text style={styles.actionButtonText}>
+                {t("admin.dashboard.updateLoans")}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionButton, styles.bottomButton]} onPress={() => setIsExpenseModalVisible(true)}>
-              <Text style={styles.actionButtonText}>Add Expense</Text>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.bottomButton]}
+              onPress={() => setIsExpenseModalVisible(true)}
+            >
+              <Text style={styles.actionButtonText}>
+                {t("admin.dashboard.addExpense")}
+              </Text>
             </TouchableOpacity>
           </View>
           <View style={styles.actionButtonsBottomRowSpaced}>
-            <TouchableOpacity 
-              style={[styles.actionButton, styles.bottomButton, { backgroundColor: '#FF9500' }]} 
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                styles.bottomButton,
+                { backgroundColor: "#FF9500" },
+              ]}
               onPress={async () => {
                 try {
                   const response = await installmentsAPI.diagnostic();
                   setDiagnosticData(response.data);
                   setShowDiagnosticModal(true);
                 } catch (error) {
-                  Alert.alert('Error', 'Failed to get diagnostic data');
+                  Alert.alert(
+                    t("common.error"),
+                    t("admin.dashboard.diagnosticFailed"),
+                  );
                 }
               }}
             >
-              <Text style={styles.actionButtonText}>Check Installments</Text>
+              <Text style={styles.actionButtonText}>
+                {t("admin.dashboard.checkInstallments")}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -454,19 +654,25 @@ export default function AdminDashboard() {
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Add Expense</Text>
-                <TouchableOpacity onPress={() => setIsExpenseModalVisible(false)}>
+                <Text style={styles.modalTitle}>
+                  {t("admin.dashboard.addExpense")}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setIsExpenseModalVisible(false)}
+                >
                   <Icon name="close" size={24} color="#333" />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Amount (₹)</Text>
+                <Text style={styles.inputLabel}>
+                  {t("admin.dashboard.expenseAmountLabel")}
+                </Text>
                 <TextInput
-                  style={[styles.input, { color: 'black' }]}
+                  style={[styles.input, { color: "black" }]}
                   value={expenseAmount}
                   onChangeText={setExpenseAmount}
-                  placeholder="Enter amount"
+                  placeholder={t("admin.dashboard.enterAmount")}
                   placeholderTextColor="black"
                   keyboardType="numeric"
                   editable={!isSubmitting}
@@ -474,12 +680,14 @@ export default function AdminDashboard() {
               </View>
 
               <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Reason</Text>
+                <Text style={styles.inputLabel}>
+                  {t("admin.dashboard.reason")}
+                </Text>
                 <TextInput
-                  style={[styles.input, styles.textArea, { color: 'black' }]}
+                  style={[styles.input, styles.textArea, { color: "black" }]}
                   value={expenseReason}
                   onChangeText={setExpenseReason}
-                  placeholder="Enter reason for expense"
+                  placeholder={t("admin.dashboard.enterReason")}
                   placeholderTextColor="black"
                   multiline
                   numberOfLines={3}
@@ -488,18 +696,23 @@ export default function AdminDashboard() {
               </View>
 
               <Text style={styles.modalNote}>
-                Note: This expense will be equally divided among all members
+                {t("admin.dashboard.expenseNote")}
               </Text>
 
               <TouchableOpacity
-                style={[styles.modalButton, isSubmitting && styles.disabledButton]}
+                style={[
+                  styles.modalButton,
+                  isSubmitting && styles.disabledButton,
+                ]}
                 onPress={handleAddExpense}
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (
                   <ActivityIndicator size="small" color="white" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Add Expense</Text>
+                  <Text style={styles.modalButtonText}>
+                    {t("admin.dashboard.addExpense")}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -514,9 +727,11 @@ export default function AdminDashboard() {
           onRequestClose={() => setShowDiagnosticModal(false)}
         >
           <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { maxHeight: '80%' }]}>
+            <View style={[styles.modalContent, { maxHeight: "80%" }]}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Installments Diagnostic</Text>
+                <Text style={styles.modalTitle}>
+                  {t("admin.dashboard.diagnosticTitle")}
+                </Text>
                 <TouchableOpacity onPress={() => setShowDiagnosticModal(false)}>
                   <Icon name="close" size={24} color="#333" />
                 </TouchableOpacity>
@@ -524,75 +739,152 @@ export default function AdminDashboard() {
 
               <ScrollView style={styles.diagnosticScrollView}>
                 <View style={styles.diagnosticContainer}>
-                  <Text style={styles.diagnosticSectionTitle}>Summary</Text>
-                  <Text style={styles.diagnosticLabel}>Total Installments: {diagnosticData?.summary.totalInstallments}</Text>
-                  <Text style={styles.diagnosticLabel}>Total Amount: ₹{diagnosticData?.summary.totalAmount.toFixed(2)}</Text>
-                  <Text style={styles.diagnosticLabel}>Expected Amount: ₹{diagnosticData?.summary.expectedAmount.toFixed(2)}</Text>
-                  <Text style={[styles.diagnosticLabel, { color: diagnosticData?.summary.difference !== 0 ? '#FF3B30' : '#34C759' }]}>
-                    Difference: ₹{diagnosticData?.summary.difference.toFixed(2)}
+                  <Text style={styles.diagnosticSectionTitle}>
+                    {t("admin.dashboard.summary")}
                   </Text>
-                  <Text style={styles.diagnosticLabel}>Total Members: {diagnosticData?.summary.totalMembers}</Text>
-                  <Text style={styles.diagnosticLabel}>Expected Members: {diagnosticData?.summary.expectedMembers}</Text>
-                  <Text style={styles.diagnosticLabel}>Standard Amount: ₹{diagnosticData?.summary.standardInstallmentAmount}</Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.totalInstallmentsLabel", {
+                      value: diagnosticData?.summary.totalInstallments,
+                    })}
+                  </Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.totalAmountLabel", {
+                      value: diagnosticData?.summary.totalAmount.toFixed(2),
+                    })}
+                  </Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.expectedAmountLabel", {
+                      value: diagnosticData?.summary.expectedAmount.toFixed(2),
+                    })}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.diagnosticLabel,
+                      {
+                        color:
+                          diagnosticData?.summary.difference !== 0
+                            ? "#FF3B30"
+                            : "#34C759",
+                      },
+                    ]}
+                  >
+                    {t("admin.dashboard.differenceLabel", {
+                      value: diagnosticData?.summary.difference.toFixed(2),
+                    })}
+                  </Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.totalMembersLabel", {
+                      value: diagnosticData?.summary.totalMembers,
+                    })}
+                  </Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.expectedMembersLabel", {
+                      value: diagnosticData?.summary.expectedMembers,
+                    })}
+                  </Text>
+                  <Text style={styles.diagnosticLabel}>
+                    {t("admin.dashboard.standardAmountLabel", {
+                      value: diagnosticData?.summary.standardInstallmentAmount,
+                    })}
+                  </Text>
                 </View>
 
                 {diagnosticData?.membersWithoutInstallments.length > 0 && (
                   <View style={styles.diagnosticContainer}>
-                    <Text style={styles.diagnosticSectionTitle}>Members Without Installments ({diagnosticData.membersWithoutInstallments.length})</Text>
-                    {diagnosticData.membersWithoutInstallments.map((member, index) => (
-                      <Text key={index} style={styles.diagnosticItem}>
-                        • {member.name} ({member.memberId})
-                      </Text>
-                    ))}
+                    <Text style={styles.diagnosticSectionTitle}>
+                      {t("admin.dashboard.membersWithoutInstallments", {
+                        count: diagnosticData.membersWithoutInstallments.length,
+                      })}
+                    </Text>
+                    {diagnosticData.membersWithoutInstallments.map(
+                      (member, index) => (
+                        <Text key={index} style={styles.diagnosticItem}>
+                          • {member.name} ({member.memberId})
+                        </Text>
+                      ),
+                    )}
                   </View>
                 )}
 
                 {diagnosticData?.membersWithOneInstallment.length > 0 && (
                   <View style={styles.diagnosticContainer}>
-                    <Text style={styles.diagnosticSectionTitle}>Members With Only 1 Installment ({diagnosticData.membersWithOneInstallment.length})</Text>
-                    {diagnosticData.membersWithOneInstallment.map((member, index) => (
-                      <Text key={index} style={styles.diagnosticItem}>
-                        • {member.name} ({member.memberId})
-                      </Text>
-                    ))}
+                    <Text style={styles.diagnosticSectionTitle}>
+                      {t("admin.dashboard.membersWithOneInstallment", {
+                        count: diagnosticData.membersWithOneInstallment.length,
+                      })}
+                    </Text>
+                    {diagnosticData.membersWithOneInstallment.map(
+                      (member, index) => (
+                        <Text key={index} style={styles.diagnosticItem}>
+                          • {member.name} ({member.memberId})
+                        </Text>
+                      ),
+                    )}
                   </View>
                 )}
 
                 {diagnosticData?.nonStandardInstallments.length > 0 && (
                   <View style={styles.diagnosticContainer}>
-                    <Text style={styles.diagnosticSectionTitle}>Non-Standard Installments ({diagnosticData.nonStandardInstallments.length})</Text>
-                    {diagnosticData.nonStandardInstallments.map((inst, index) => (
-                      <View key={index} style={styles.nonStandardItem}>
-                        <Text style={styles.diagnosticItem}>
-                          • {inst.memberName} ({inst.memberId})
-                        </Text>
-                        <Text style={[styles.diagnosticItem, { color: '#FF3B30' }]}>
-                          Amount: ₹{inst.amount} (Expected: ₹{diagnosticData.summary.standardInstallmentAmount})
-                        </Text>
-                        <Text style={styles.diagnosticItem}>
-                          Date: {new Date(inst.date).toLocaleDateString()}
-                        </Text>
-                      </View>
-                    ))}
+                    <Text style={styles.diagnosticSectionTitle}>
+                      {t("admin.dashboard.nonStandardInstallments", {
+                        count: diagnosticData.nonStandardInstallments.length,
+                      })}
+                    </Text>
+                    {diagnosticData.nonStandardInstallments.map(
+                      (inst, index) => (
+                        <View key={index} style={styles.nonStandardItem}>
+                          <Text style={styles.diagnosticItem}>
+                            • {inst.memberName} ({inst.memberId})
+                          </Text>
+                          <Text
+                            style={[
+                              styles.diagnosticItem,
+                              { color: "#FF3B30" },
+                            ]}
+                          >
+                            {t("admin.dashboard.instAmountExpected", {
+                              amount: inst.amount,
+                              expected:
+                                diagnosticData.summary
+                                  .standardInstallmentAmount,
+                            })}
+                          </Text>
+                          <Text style={styles.diagnosticItem}>
+                            {t("admin.dashboard.dateLabel", {
+                              value: new Date(inst.date).toLocaleDateString(),
+                            })}
+                          </Text>
+                        </View>
+                      ),
+                    )}
                   </View>
                 )}
 
-                {diagnosticData?.summary.difference === 0 && 
-                 diagnosticData?.membersWithoutInstallments.length === 0 && 
-                 diagnosticData?.membersWithOneInstallment.length === 0 && 
-                 diagnosticData?.nonStandardInstallments.length === 0 && (
-                  <View style={styles.diagnosticContainer}>
-                    <Text style={[styles.diagnosticSectionTitle, { color: '#34C759' }]}>✅ All Installments Are Correct!</Text>
-                    <Text style={styles.diagnosticLabel}>No discrepancies found in the installments data.</Text>
-                  </View>
-                )}
+                {diagnosticData?.summary.difference === 0 &&
+                  diagnosticData?.membersWithoutInstallments.length === 0 &&
+                  diagnosticData?.membersWithOneInstallment.length === 0 &&
+                  diagnosticData?.nonStandardInstallments.length === 0 && (
+                    <View style={styles.diagnosticContainer}>
+                      <Text
+                        style={[
+                          styles.diagnosticSectionTitle,
+                          { color: "#34C759" },
+                        ]}
+                      >
+                        {t("admin.dashboard.allInstallmentsCorrect")}
+                      </Text>
+                      <Text style={styles.diagnosticLabel}>
+                        {t("admin.dashboard.noDiscrepancies")}
+                      </Text>
+                    </View>
+                  )}
               </ScrollView>
 
               <TouchableOpacity
                 style={styles.modalButton}
                 onPress={() => setShowDiagnosticModal(false)}
               >
-                <Text style={styles.modalButtonText}>Close</Text>
+                <Text style={styles.modalButtonText}>{t("common.close")}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -605,23 +897,23 @@ export default function AdminDashboard() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   loadingText: {
     marginTop: 10,
-    color: '#666',
+    color: "#666",
   },
   section: {
-    backgroundColor: 'white',
+    backgroundColor: "white",
     margin: 10,
     padding: 15,
     borderRadius: 10,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 2,
@@ -631,94 +923,94 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 10,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
   },
   arrowBtn: {
     padding: 5,
   },
   breakupContainer: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: "#f8f8f8",
     padding: 15,
     borderRadius: 8,
     marginTop: 10,
   },
   breakupRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
   breakupLabel: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
   },
   breakupValue: {
     fontSize: 14,
-    fontWeight: '500',
-    color: '#333',
+    fontWeight: "500",
+    color: "#333",
   },
   positiveValue: {
-    color: '#34C759',
+    color: "#34C759",
   },
   negativeValue: {
-    color: '#FF3B30',
+    color: "#FF3B30",
   },
   detailsContainer: {
     marginTop: 15,
     paddingTop: 15,
     borderTopWidth: 1,
-    borderTopColor: '#eee',
+    borderTopColor: "#eee",
   },
   detailsTitle: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
     marginBottom: 10,
   },
   detailItem: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: "#f8f8f8",
     padding: 10,
     borderRadius: 5,
     marginBottom: 5,
   },
   detailText: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
   },
   noData: {
     fontSize: 14,
-    color: '#999',
-    fontStyle: 'italic',
+    color: "#999",
+    fontStyle: "italic",
   },
   valueRow: {
-    alignItems: 'center',
+    alignItems: "center",
     marginVertical: 10,
   },
   shareValueText: {
     fontSize: 32,
-    fontWeight: 'bold',
-    color: '#007AFF',
+    fontWeight: "bold",
+    color: "#007AFF",
   },
   valueLabel: {
     fontSize: 14,
-    color: '#666',
-    textAlign: 'center',
+    color: "#666",
+    textAlign: "center",
   },
   actionButtonsContainer: {
     padding: 20,
-    backgroundColor: 'white',
+    backgroundColor: "white",
     marginTop: 10,
     marginHorizontal: 10,
     borderRadius: 10,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 2,
@@ -728,28 +1020,28 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   actionButtonsTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     gap: 12,
     marginBottom: 12,
   },
   actionButtonsBottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     gap: 12,
     marginBottom: 12,
   },
   actionButtonsBottomRowSpaced: {
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: 12,
   },
   actionButton: {
     flex: 1,
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 8,
-    alignItems: 'center',
+    alignItems: "center",
     minWidth: 100,
   },
   bottomButton: {
@@ -757,12 +1049,12 @@ const styles = StyleSheet.create({
     minWidth: 120,
   },
   actionButtonText: {
-    color: 'white',
+    color: "white",
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   header: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 20,
     paddingTop: 40,
     borderBottomLeftRadius: 20,
@@ -771,90 +1063,90 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 28,
-    fontWeight: 'bold',
-    color: 'white',
+    fontWeight: "bold",
+    color: "white",
     marginBottom: 5,
   },
   headerSubtitle: {
     fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: "rgba(255, 255, 255, 0.8)",
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   modalContent: {
-    backgroundColor: 'white',
+    backgroundColor: "white",
     borderRadius: 10,
     padding: 20,
-    width: '90%',
+    width: "90%",
     maxWidth: 400,
   },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 20,
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
   },
   inputContainer: {
     marginBottom: 15,
   },
   inputLabel: {
     fontSize: 16,
-    color: '#666',
+    color: "#666",
     marginBottom: 5,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: "#ddd",
     borderRadius: 8,
     padding: 10,
     fontSize: 16,
   },
   textArea: {
     height: 100,
-    textAlignVertical: 'top',
+    textAlignVertical: "top",
   },
   modalNote: {
     fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
+    color: "#666",
+    fontStyle: "italic",
     marginBottom: 20,
   },
   modalButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 15,
     borderRadius: 8,
-    alignItems: 'center',
+    alignItems: "center",
   },
   disabledButton: {
     opacity: 0.7,
   },
   modalButtonText: {
-    color: 'white',
+    color: "white",
     fontSize: 16,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   updateOverlay: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 1000,
   },
   updateText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     marginTop: 10,
     fontSize: 16,
   },
@@ -863,27 +1155,27 @@ const styles = StyleSheet.create({
   },
   diagnosticLabel: {
     fontSize: 16,
-    color: '#333',
+    color: "#333",
     marginBottom: 5,
   },
   diagnosticSectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
     marginBottom: 10,
   },
   diagnosticItem: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
     marginBottom: 5,
   },
   nonStandardItem: {
-    backgroundColor: '#f8f8f8',
+    backgroundColor: "#f8f8f8",
     padding: 10,
     borderRadius: 5,
     marginBottom: 8,
   },
   diagnosticScrollView: {
-    maxHeight: '80%',
+    maxHeight: "80%",
   },
-}); 
+});

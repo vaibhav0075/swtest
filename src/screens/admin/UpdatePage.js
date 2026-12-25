@@ -3,8 +3,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { installmentsAPI, membersAPI } from '../../services/api';
+import { useTranslation } from '../../i18n';
 
 export default function UpdatePage({ navigation }) {
+  const { t } = useTranslation();
   const [selectedMember, setSelectedMember] = useState(null);
   const [installment, setInstallment] = useState('1000');
   const [loading, setLoading] = useState(false);
@@ -63,29 +65,29 @@ export default function UpdatePage({ navigation }) {
       onPress={() => selectMember(item)}
     >
       <Text style={styles.memberName}>{item.name}</Text>
-      <Text style={styles.memberId}>ID: {item.memberId}</Text>
+      <Text style={styles.memberId}>{t('manage.update.idLabel', { id: item.memberId })}</Text>
     </TouchableOpacity>
   );
 
   const handleQuickAdd = async () => {
     if (!quickAddDate) {
-      Alert.alert('Error', 'Please select a date for the installments');
+      Alert.alert(t('common.error'), t('manage.update.selectDateError'));
       return;
     }
 
     const memberCount = members.length;
     if (memberCount === 0) {
-      Alert.alert('Error', 'No members found to add installments');
+      Alert.alert(t('common.error'), t('manage.update.noMembersError'));
       return;
     }
 
     Alert.alert(
-      'Confirm Quick Add',
-      `Add ₹1000 installment to all ${memberCount} members on ${quickAddDate}?`,
+      t('manage.update.confirmQuickAdd'),
+      t('manage.update.quickAddConfirm', { count: memberCount, date: quickAddDate }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Add All',
+          text: t('manage.update.addAll'),
           onPress: async () => {
             setQuickAddLoading(true);
             try {
@@ -108,12 +110,12 @@ export default function UpdatePage({ navigation }) {
                   throw new Error(status?.data?.error || 'Quick add failed');
                 }
               }
-              Alert.alert('Success', `Installments added to ${members.length} members`);
+              Alert.alert(t('common.success'), t('manage.update.installmentsAdded', { count: members.length }));
               setShowQuickAddModal(false);
               setQuickAddDate('');
               navigation.navigate('AdminDashboard');
             } catch (error) {
-              Alert.alert('Error', error.response?.data?.message || 'Failed to add installments');
+              Alert.alert(t('common.error'), error.response?.data?.message || t('manage.update.addInstallmentsFailed'));
             } finally {
               setQuickAddLoading(false);
             }
@@ -125,18 +127,18 @@ export default function UpdatePage({ navigation }) {
 
   const handleUpdate = async () => {
     if (!selectedMember) {
-      Alert.alert('Error', 'Please select a member');
+      Alert.alert(t('common.error'), t('manage.update.selectMemberError'));
       return;
     }
 
     if (!installment) {
-      Alert.alert('Error', 'Please enter installment amount');
+      Alert.alert(t('common.error'), t('manage.update.enterInstallmentError'));
       return;
     }
 
     const installmentAmount = parseFloat(installment);
     if (isNaN(installmentAmount) || installmentAmount <= 0) {
-      Alert.alert('Error', 'Please enter a valid installment amount');
+      Alert.alert(t('common.error'), t('manage.update.invalidInstallmentError'));
       return;
     }
 
@@ -151,9 +153,9 @@ export default function UpdatePage({ navigation }) {
         date: saveDate
       });
 
-      Alert.alert('Success', 'Installment recorded successfully', [
+      Alert.alert(t('common.success'), t('manage.update.installmentRecorded'), [
         { 
-          text: 'OK', 
+          text: t('common.ok'), 
           onPress: () => {
             setInstallment('1000');
             setDate('');
@@ -165,7 +167,7 @@ export default function UpdatePage({ navigation }) {
         }
       ]);
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to record installment');
+      Alert.alert(t('common.error'), error.response?.data?.message || t('manage.update.recordFailed'));
     } finally {
       setLoading(false);
     }
@@ -191,7 +193,7 @@ export default function UpdatePage({ navigation }) {
       {/* Last Updated Section */}
       {lastUpdatedMember && (
         <View style={styles.lastUpdatedSection}>
-          <Text style={styles.lastUpdatedText}>Last updated: {lastUpdatedMember.name}</Text>
+          <Text style={styles.lastUpdatedText}>{t('manage.update.lastUpdated', { name: lastUpdatedMember.name })}</Text>
         </View>
       )}
       
@@ -199,7 +201,7 @@ export default function UpdatePage({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={28} color="#007AFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>Update Member</Text>
+        <Text style={styles.title}>{t('manage.update.title')}</Text>
         <TouchableOpacity 
           style={styles.quickAddButton}
           onPress={() => setShowQuickAddModal(true)}
@@ -210,7 +212,7 @@ export default function UpdatePage({ navigation }) {
       
       {/* Member selection */}
       <TouchableOpacity style={styles.selectBox} onPress={() => setShowMemberModal(true)}>
-        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : 'Select Member'}</Text>
+        <Text style={styles.selectText}>{selectedMember ? selectedMember.name : t('manage.update.selectMember')}</Text>
         <Icon name="chevron-down" size={24} color="#007AFF" />
       </TouchableOpacity>
       <Modal
@@ -221,7 +223,7 @@ export default function UpdatePage({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Select Member</Text>
+            <Text style={styles.modalTitle}>{t('manage.update.selectMember')}</Text>
             {membersLoading ? (
               <ActivityIndicator size="large" color="#007AFF" />
             ) : (
@@ -233,27 +235,27 @@ export default function UpdatePage({ navigation }) {
               />
             )}
             <TouchableOpacity style={styles.closeModalBtn} onPress={() => setShowMemberModal(false)}>
-              <Text style={styles.closeModalText}>Close</Text>
+              <Text style={styles.closeModalText}>{t('common.close')}</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
       {/* Installment input */}
-      <Text style={styles.label}>Installment</Text>
+      <Text style={styles.label}>{t('manage.update.installmentLabel')}</Text>
       <TextInput
         style={[styles.input, { color: 'black' }]}
-        placeholder="Enter installment amount (default: ₹1000)"
+        placeholder={t('manage.update.installmentPlaceholder')}
         placeholderTextColor="black"
         value={installment}
         onChangeText={setInstallment}
         keyboardType="numeric"
       />
       {/* Date input (optional) with calendar icon */}
-      <Text style={styles.label}>Date (optional)</Text>
+      <Text style={styles.label}>{t('manage.update.dateOptional')}</Text>
       <View style={styles.dateInputRow}>
         <TextInput
           style={[styles.input, { flex: 1, marginRight: 8, color: 'black' }]}
-          placeholder="YYYY-MM-DD (leave blank for today)"
+          placeholder={t('manage.update.datePlaceholder')}
           placeholderTextColor="black"
           value={date}
           onChangeText={setDate}
@@ -275,7 +277,7 @@ export default function UpdatePage({ navigation }) {
         onPress={handleUpdate}
         disabled={loading}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.updateButtonText}>Record Installment</Text>}
+        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.updateButtonText}>{t('manage.update.recordInstallment')}</Text>}
       </TouchableOpacity>
 
       {/* Quick Add Modal */}
@@ -288,21 +290,21 @@ export default function UpdatePage({ navigation }) {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Quick Add Installments</Text>
+              <Text style={styles.modalTitle}>{t('manage.update.quickAddTitle')}</Text>
               <TouchableOpacity onPress={() => setShowQuickAddModal(false)}>
                 <Icon name="close" size={24} color="#333" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.modalDescription}>
-              Add ₹1000 installment to all {members.length} members at once
+              {t('manage.update.quickAddDescription', { count: members.length })}
             </Text>
 
-            <Text style={styles.label}>Date</Text>
+            <Text style={styles.label}>{t('common.date')}</Text>
             <View style={styles.dateInputRow}>
               <TextInput
                 style={[styles.input, { flex: 1, marginRight: 8, color: 'black' }]}
-                placeholder="YYYY-MM-DD"
+                placeholder={t('manage.update.datePlaceholderShort')}
                 placeholderTextColor="black"
                 value={quickAddDate}
                 onChangeText={setQuickAddDate}
@@ -322,7 +324,7 @@ export default function UpdatePage({ navigation }) {
             )}
 
             <Text style={styles.modalNote}>
-              This will add ₹1000 installment to all {members.length} members on the selected date.
+              {t('manage.update.quickAddNote', { count: members.length })}
             </Text>
 
             <TouchableOpacity
@@ -333,7 +335,7 @@ export default function UpdatePage({ navigation }) {
               {quickAddLoading ? (
                 <ActivityIndicator size="small" color="white" />
               ) : (
-                <Text style={styles.modalButtonText}>Add to All Members</Text>
+                <Text style={styles.modalButtonText}>{t('manage.update.addToAllMembers')}</Text>
               )}
             </TouchableOpacity>
           </View>

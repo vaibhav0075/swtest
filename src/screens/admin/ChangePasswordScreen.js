@@ -8,9 +8,11 @@ import {
     View,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../i18n';
 import { authAPI } from '../../services/api';
 
 export default function ChangePasswordScreen({ navigation }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -19,17 +21,23 @@ export default function ChangePasswordScreen({ navigation }) {
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t('common.error'), t('manage.changePassword.fillAllFields'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('Error', 'New passwords do not match');
+      Alert.alert(
+        t('common.error'),
+        t('manage.changePassword.passwordsDoNotMatch')
+      );
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters long');
+      Alert.alert(
+        t('common.error'),
+        t('manage.changePassword.passwordMinLength')
+      );
       return;
     }
 
@@ -42,11 +50,11 @@ export default function ChangePasswordScreen({ navigation }) {
       });
 
       Alert.alert(
-        'Success',
-        'Password changed successfully',
+        t('common.success'),
+        t('manage.changePassword.changedSuccess'),
         [
           {
-            text: 'OK',
+            text: t('common.ok'),
             onPress: () => {
               setCurrentPassword('');
               setNewPassword('');
@@ -59,8 +67,8 @@ export default function ChangePasswordScreen({ navigation }) {
     } catch (error) {
       console.error('Change password error:', error);
       Alert.alert(
-        'Error',
-        error.response?.data?.message || 'Failed to change password'
+        t('common.error'),
+        error.response?.data?.message || t('manage.changePassword.changeFailed')
       );
     } finally {
       setLoading(false);
@@ -70,34 +78,38 @@ export default function ChangePasswordScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.form}>
-        <Text style={styles.label}>Current Password</Text>
+        <Text style={styles.label}>
+          {t('manage.changePassword.currentPassword')}
+        </Text>
         <TextInput
           style={[styles.input, { color: 'black' }]}
           value={currentPassword}
           onChangeText={setCurrentPassword}
-          placeholder="Enter current password"
+          placeholder={t('manage.changePassword.enterCurrentPassword')}
           placeholderTextColor="black"
           secureTextEntry
           editable={!loading}
         />
 
-        <Text style={styles.label}>New Password</Text>
+        <Text style={styles.label}>{t('manage.changePassword.newPassword')}</Text>
         <TextInput
           style={[styles.input, { color: 'black' }]}
           value={newPassword}
           onChangeText={setNewPassword}
-          placeholder="Enter new password"
+          placeholder={t('manage.changePassword.enterNewPassword')}
           placeholderTextColor="black"
           secureTextEntry
           editable={!loading}
         />
 
-        <Text style={styles.label}>Confirm New Password</Text>
+        <Text style={styles.label}>
+          {t('manage.changePassword.confirmPassword')}
+        </Text>
         <TextInput
           style={[styles.input, { color: 'black' }]}
           value={confirmPassword}
           onChangeText={setConfirmPassword}
-          placeholder="Confirm new password"
+          placeholder={t('manage.changePassword.confirmNewPassword')}
           placeholderTextColor="black"
           secureTextEntry
           editable={!loading}
@@ -109,7 +121,9 @@ export default function ChangePasswordScreen({ navigation }) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? 'Changing Password...' : 'Change Password'}
+            {loading
+              ? t('manage.changePassword.changingPassword')
+              : t('manage.changePassword.changePassword')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -164,4 +178,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
-}); 
+});

@@ -1,21 +1,33 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useAuth } from '../../context/AuthContext';
-import { membersAPI } from '../../services/api';
+import { useCallback, useState } from "react";
+import {
+    ActivityIndicator,
+    Alert,
+    FlatList,
+    Modal,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useAuth } from "../../context/AuthContext";
+import { useTranslation } from "../../i18n";
+import { membersAPI } from "../../services/api";
 
 export default function ManageMembers({ navigation }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [selectedMember, setSelectedMember] = useState(null);
-  const [editName, setEditName] = useState('');
-  const [editPhone, setEditPhone] = useState('');
-  const [editPassword, setEditPassword] = useState('');
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editPassword, setEditPassword] = useState("");
   const [editLoading, setEditLoading] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
+  const [adminPassword, setAdminPassword] = useState("");
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const fetchMembers = useCallback(async () => {
@@ -26,7 +38,7 @@ export default function ManageMembers({ navigation }) {
       setShowMembers(true);
     } catch (e) {
       setMembers([]);
-      Alert.alert('Error', 'Failed to fetch members');
+      Alert.alert(t("common.error"), t("manage.manageMembers.fetchFailed"));
     } finally {
       setLoading(false);
     }
@@ -34,49 +46,65 @@ export default function ManageMembers({ navigation }) {
 
   const handlePauseMember = async (memberId) => {
     Alert.alert(
-      'Pause Member',
-      'Are you sure you want to pause this member? This will block their share from the funds but keep their record.',
+      t("manage.manageMembers.pauseTitle"),
+      t("manage.manageMembers.pauseConfirm"),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: 'Pause', style: 'destructive', onPress: async () => {
+          text: t("manage.manageMembers.pause"),
+          style: "destructive",
+          onPress: async () => {
             try {
               setLoading(true);
               await membersAPI.pause(memberId);
               fetchMembers();
-              Alert.alert('Success', 'Member paused successfully');
+              Alert.alert(
+                t("common.success"),
+                t("manage.manageMembers.pausedSuccess"),
+              );
             } catch (e) {
-              Alert.alert('Error', 'Failed to pause member');
+              Alert.alert(
+                t("common.error"),
+                t("manage.manageMembers.pauseFailed"),
+              );
             } finally {
               setLoading(false);
             }
-          }
-        }
-      ]
+          },
+        },
+      ],
     );
   };
 
   const handleUnpauseMember = async (memberId) => {
     Alert.alert(
-      'Unpause Member',
-      'Are you sure you want to unpause this member? This will restore their share in the funds.',
+      t("manage.manageMembers.unpauseTitle"),
+      t("manage.manageMembers.unpauseConfirm"),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: 'Unpause', style: 'default', onPress: async () => {
+          text: t("manage.manageMembers.unpause"),
+          style: "default",
+          onPress: async () => {
             try {
               setLoading(true);
               await membersAPI.unpause(memberId);
               fetchMembers();
-              Alert.alert('Success', 'Member unpaused successfully');
+              Alert.alert(
+                t("common.success"),
+                t("manage.manageMembers.unpausedSuccess"),
+              );
             } catch (e) {
-              Alert.alert('Error', 'Failed to unpause member');
+              Alert.alert(
+                t("common.error"),
+                t("manage.manageMembers.unpauseFailed"),
+              );
             } finally {
               setLoading(false);
             }
-          }
-        }
-      ]
+          },
+        },
+      ],
     );
   };
 
@@ -84,7 +112,7 @@ export default function ManageMembers({ navigation }) {
     setSelectedMember(member);
     setEditName(member.name);
     setEditPhone(member.phone);
-    setEditPassword('');
+    setEditPassword("");
     setShowEditForm(true);
   };
 
@@ -97,7 +125,10 @@ export default function ManageMembers({ navigation }) {
     if (editPassword) updateData.password = editPassword;
 
     if (Object.keys(updateData).length === 0) {
-      Alert.alert('Info', 'No changes to update');
+      Alert.alert(
+        t("manage.manageMembers.info"),
+        t("manage.manageMembers.noChanges"),
+      );
       return;
     }
 
@@ -107,7 +138,10 @@ export default function ManageMembers({ navigation }) {
 
   const verifyAndUpdate = async () => {
     if (!adminPassword) {
-      Alert.alert('Error', 'Please enter admin password');
+      Alert.alert(
+        t("common.error"),
+        t("manage.manageMembers.enterAdminPassword"),
+      );
       return;
     }
 
@@ -122,13 +156,16 @@ export default function ManageMembers({ navigation }) {
       updateData.adminPassword = adminPassword;
 
       await membersAPI.update(selectedMember._id, updateData);
-      Alert.alert('Success', 'Member updated successfully');
+      Alert.alert(t("common.success"), t("manage.manageMembers.updateSuccess"));
       setShowEditForm(false);
       setShowPasswordModal(false);
-      setAdminPassword('');
+      setAdminPassword("");
       fetchMembers();
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to update member');
+      Alert.alert(
+        t("common.error"),
+        error.response?.data?.message || t("manage.manageMembers.updateFailed"),
+      );
     } finally {
       setEditLoading(false);
     }
@@ -138,8 +175,14 @@ export default function ManageMembers({ navigation }) {
     <View style={styles.memberRow}>
       <View style={styles.memberInfo}>
         <Text style={styles.memberName}>{item.name}</Text>
-        <Text style={styles.memberId}>ID: {item.memberId}</Text>
-        {item.paused && <Text style={styles.pausedText}>Paused</Text>}
+        <Text style={styles.memberId}>
+          {t("manage.manageMembers.idLabel", { id: item.memberId })}
+        </Text>
+        {item.paused && (
+          <Text style={styles.pausedText}>
+            {t("manage.manageMembers.paused")}
+          </Text>
+        )}
       </View>
       <View style={styles.memberActions}>
         <TouchableOpacity
@@ -151,12 +194,18 @@ export default function ManageMembers({ navigation }) {
         <TouchableOpacity
           style={[
             styles.pauseButton,
-            item.paused ? styles.unpauseButton : styles.pauseButton
+            item.paused ? styles.unpauseButton : styles.pauseButton,
           ]}
-          onPress={() => item.paused ? handleUnpauseMember(item._id) : handlePauseMember(item._id)}
+          onPress={() =>
+            item.paused
+              ? handleUnpauseMember(item._id)
+              : handlePauseMember(item._id)
+          }
         >
           <Text style={styles.pauseButtonText}>
-            {item.paused ? 'Unpause' : 'Pause'}
+            {item.paused
+              ? t("manage.manageMembers.unpause")
+              : t("manage.manageMembers.pause")}
           </Text>
         </TouchableOpacity>
       </View>
@@ -165,14 +214,16 @@ export default function ManageMembers({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Manage Members</Text>
-      
+      <Text style={styles.title}>{t("manage.manageMembers.title")}</Text>
+
       <View style={styles.buttonContainer}>
         <TouchableOpacity
           style={styles.button}
-          onPress={() => navigation.navigate('AddMember')}
+          onPress={() => navigation.navigate("AddMember")}
         >
-          <Text style={styles.buttonText}>Add Member</Text>
+          <Text style={styles.buttonText}>
+            {t("manage.manageMembers.addMember")}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -181,17 +232,21 @@ export default function ManageMembers({ navigation }) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? 'Loading...' : 'View Members'}
+            {loading
+              ? t("common.loading")
+              : t("manage.manageMembers.viewMembers")}
           </Text>
         </TouchableOpacity>
       </View>
 
       {showMembers && (
         <>
-          <Text style={styles.subtitle}>Pause a member to block their share from the funds:</Text>
+          <Text style={styles.subtitle}>
+            {t("manage.manageMembers.pauseHint")}
+          </Text>
           <FlatList
             data={members}
-            keyExtractor={item => item._id}
+            keyExtractor={(item) => item._id}
             renderItem={renderMember}
             refreshing={loading}
             onRefresh={fetchMembers}
@@ -207,33 +262,39 @@ export default function ManageMembers({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Edit Member</Text>
-            
-            <Text style={styles.label}>Name</Text>
+            <Text style={styles.modalTitle}>
+              {t("manage.manageMembers.editMember")}
+            </Text>
+
+            <Text style={styles.label}>{t("common.name")}</Text>
             <TextInput
-              style={[styles.input, { color: 'black' }]}
+              style={[styles.input, { color: "black" }]}
               value={editName}
               onChangeText={setEditName}
-              placeholder="Enter name"
+              placeholder={t("manage.manageMembers.enterName")}
               placeholderTextColor="black"
             />
 
-            <Text style={styles.label}>Phone Number</Text>
+            <Text style={styles.label}>
+              {t("manage.manageMembers.phoneNumber")}
+            </Text>
             <TextInput
-              style={[styles.input, { color: 'black' }]}
+              style={[styles.input, { color: "black" }]}
               value={editPhone}
               onChangeText={setEditPhone}
-              placeholder="Enter phone number"
+              placeholder={t("manage.manageMembers.enterPhone")}
               placeholderTextColor="black"
               keyboardType="phone-pad"
             />
 
-            <Text style={styles.label}>New Password (leave blank to keep current)</Text>
+            <Text style={styles.label}>
+              {t("manage.manageMembers.newPasswordLabel")}
+            </Text>
             <TextInput
-              style={[styles.input, { color: 'black' }]}
+              style={[styles.input, { color: "black" }]}
               value={editPassword}
               onChangeText={setEditPassword}
-              placeholder="Enter new password"
+              placeholder={t("manage.manageMembers.enterNewPassword")}
               placeholderTextColor="black"
               secureTextEntry
             />
@@ -243,11 +304,11 @@ export default function ManageMembers({ navigation }) {
                 style={[styles.modalButton, styles.cancelButton]}
                 onPress={() => {
                   setShowEditForm(false);
-                  setAdminPassword('');
+                  setAdminPassword("");
                 }}
                 disabled={editLoading}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{t("common.cancel")}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -258,7 +319,9 @@ export default function ManageMembers({ navigation }) {
                 {editLoading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Update</Text>
+                  <Text style={styles.modalButtonText}>
+                    {t("common.update")}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -274,14 +337,18 @@ export default function ManageMembers({ navigation }) {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Admin Verification</Text>
-            <Text style={styles.modalSubtitle}>Please enter your admin password to confirm changes</Text>
-            
+            <Text style={styles.modalTitle}>
+              {t("manage.manageMembers.adminVerification")}
+            </Text>
+            <Text style={styles.modalSubtitle}>
+              {t("manage.manageMembers.adminVerificationHint")}
+            </Text>
+
             <TextInput
-              style={[styles.input, { color: 'black' }]}
+              style={[styles.input, { color: "black" }]}
               value={adminPassword}
               onChangeText={setAdminPassword}
-              placeholder="Enter admin password"
+              placeholder={t("manage.manageMembers.enterAdminPassword")}
               placeholderTextColor="black"
               secureTextEntry
             />
@@ -291,11 +358,11 @@ export default function ManageMembers({ navigation }) {
                 style={[styles.modalButton, styles.cancelButton]}
                 onPress={() => {
                   setShowPasswordModal(false);
-                  setAdminPassword('');
+                  setAdminPassword("");
                 }}
                 disabled={editLoading}
               >
-                <Text style={styles.modalButtonText}>Cancel</Text>
+                <Text style={styles.modalButtonText}>{t("common.cancel")}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -306,7 +373,9 @@ export default function ManageMembers({ navigation }) {
                 {editLoading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.modalButtonText}>Verify & Update</Text>
+                  <Text style={styles.modalButtonText}>
+                    {t("manage.manageMembers.verifyAndUpdate")}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -318,35 +387,35 @@ export default function ManageMembers({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f5f5', padding: 24 },
-  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 24, color: '#333' },
+  container: { flex: 1, backgroundColor: "#f5f5f5", padding: 24 },
+  title: { fontSize: 22, fontWeight: "bold", marginBottom: 24, color: "#333" },
   buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 24,
   },
   button: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 16,
     borderRadius: 8,
-    alignItems: 'center',
+    alignItems: "center",
     flex: 1,
     marginHorizontal: 8,
   },
   viewButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: "#34C759",
   },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-  subtitle: { fontSize: 16, color: '#666', marginBottom: 16 },
+  buttonText: { color: "white", fontSize: 16, fontWeight: "bold" },
+  subtitle: { fontSize: 16, color: "#666", marginBottom: 16 },
   memberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#fff",
     padding: 16,
     borderRadius: 8,
     marginBottom: 10,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -355,74 +424,74 @@ const styles = StyleSheet.create({
   memberInfo: {
     flex: 1,
   },
-  memberName: { fontSize: 16, color: '#333', fontWeight: 'bold' },
+  memberName: { fontSize: 16, color: "#333", fontWeight: "bold" },
   memberId: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
     marginTop: 4,
   },
   pausedText: {
     fontSize: 14,
-    color: '#FF3B30',
+    color: "#FF3B30",
     marginTop: 4,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   memberActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   editButton: {
     padding: 8,
     marginRight: 8,
   },
   pauseButton: {
-    backgroundColor: '#FF3B30',
+    backgroundColor: "#FF3B30",
     paddingVertical: 8,
     paddingHorizontal: 18,
     borderRadius: 8,
   },
   unpauseButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: "#34C759",
   },
   pauseButtonText: {
-    color: 'white',
-    fontWeight: 'bold',
+    color: "white",
+    fontWeight: "bold",
     fontSize: 15,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderRadius: 12,
     padding: 24,
-    width: '90%',
+    width: "90%",
     maxWidth: 400,
   },
   modalTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 20,
-    color: '#333',
+    color: "#333",
   },
   label: {
     fontSize: 16,
-    color: '#666',
+    color: "#666",
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
     borderRadius: 8,
     padding: 12,
     marginBottom: 16,
     fontSize: 16,
   },
   modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: "row",
+    justifyContent: "flex-end",
     marginTop: 8,
   },
   modalButton: {
@@ -432,20 +501,20 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
   cancelButton: {
-    backgroundColor: '#E5E5EA',
+    backgroundColor: "#E5E5EA",
   },
   updateButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
   },
   modalButtonText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   modalSubtitle: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
     marginBottom: 20,
-    textAlign: 'center',
+    textAlign: "center",
   },
-}); 
+});

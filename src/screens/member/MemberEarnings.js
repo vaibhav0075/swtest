@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useTranslation } from '../../i18n';
 import { fundAPI } from '../../services/api';
 
 export default function MemberEarnings() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [totalInterest, setTotalInterest] = useState(0);
   const [monthlyInterest, setMonthlyInterest] = useState(0);
@@ -127,7 +129,7 @@ export default function MemberEarnings() {
     >
       <View style={styles.header}>
         <Text style={styles.headerTitle}>
-          {accountRows.length > 1 ? 'Your Earnings (all accounts)' : 'Your Earnings'}
+          {accountRows.length > 1 ? t('member.earnings.titleAllAccounts') : t('member.earnings.title')}
         </Text>
       </View>
 
@@ -135,11 +137,11 @@ export default function MemberEarnings() {
       <View style={styles.section}>
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Total Interest</Text>
+            <Text style={styles.summaryLabel}>{t('member.earnings.totalInterest')}</Text>
             <Text style={styles.summaryValue}>₹{totalInterest.toFixed(2)}</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>This Month</Text>
+            <Text style={styles.summaryLabel}>{t('member.earnings.thisMonth')}</Text>
             <Text style={styles.summaryValue}>₹{monthlyInterest.toFixed(2)}</Text>
           </View>
         </View>
@@ -156,9 +158,9 @@ export default function MemberEarnings() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Monthly Earnings</Text>
+        <Text style={styles.sectionTitle}>{t('member.earnings.monthlyEarnings')}</Text>
         {monthlyGroups.length === 0 ? (
-          <Text style={styles.noData}>No earnings yet</Text>
+          <Text style={styles.noData}>{t('member.earnings.noEarnings')}</Text>
         ) : (
           monthlyGroups.map((month) => (
             <View key={month.key} style={styles.distributionItem}>
@@ -168,7 +170,7 @@ export default function MemberEarnings() {
               </View>
               {accountRows.length > 1 && (
                 <Text style={styles.distributionDetail}>
-                  Combined across {accountRows.length} accounts
+                  {t('member.earnings.combinedAcross', { count: accountRows.length })}
                 </Text>
               )}
             </View>
@@ -290,4 +292,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     padding: 20,
   },
-}); 
+});

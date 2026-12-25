@@ -12,11 +12,13 @@ import {
     View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useTranslation } from '../../i18n';
 
 // For physical device (replace with your computer's IP address)
 const API_URL = 'http://192.168.1.4:5000/api';
 
 export default function MemberListScreen({ navigation }) {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,7 +66,7 @@ export default function MemberListScreen({ navigation }) {
     >
       <View style={styles.memberInfo}>
         <Text style={styles.memberName}>{item.name}</Text>
-        <Text style={styles.memberId}>ID: {item.memberId}</Text>
+        <Text style={styles.memberId}>{t('manage.memberList.idLabel', { id: item.memberId })}</Text>
         <Text style={styles.memberPhone}>{item.phone}</Text>
       </View>
       <View style={styles.memberStatus}>
@@ -84,7 +86,7 @@ export default function MemberListScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Members</Text>
+        <Text style={styles.title}>{t('manage.memberList.title')}</Text>
         <TouchableOpacity
           style={styles.addButton}
           onPress={() => navigation.navigate('AddMember')}
@@ -97,7 +99,7 @@ export default function MemberListScreen({ navigation }) {
         <Icon name="magnify" size={20} color="#8E8E93" style={styles.searchIcon} />
         <TextInput
           style={[styles.searchInput, { color: 'black' }]}
-          placeholder="Search members..."
+          placeholder={t('manage.memberList.searchPlaceholder')}
           placeholderTextColor="black"
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -113,7 +115,7 @@ export default function MemberListScreen({ navigation }) {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          <Text style={styles.emptyText}>No members found</Text>
+          <Text style={styles.emptyText}>{t('manage.memberList.noMembers')}</Text>
         }
       />
     </View>

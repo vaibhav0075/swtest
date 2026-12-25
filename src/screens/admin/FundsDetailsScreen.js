@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState } from "react";
 import {
     ActivityIndicator,
     RefreshControl,
@@ -6,12 +6,14 @@ import {
     StyleSheet,
     Text,
     TouchableOpacity,
-    View
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { fundAPI } from '../../services/api';
+    View,
+} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useTranslation } from "../../i18n";
+import { fundAPI } from "../../services/api";
 
 export default function FundsDetailsScreen({ navigation }) {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [fundData, setFundData] = useState({
@@ -20,8 +22,8 @@ export default function FundsDetailsScreen({ navigation }) {
     totalExpenses: 0,
     breakdown: {
       loans: [],
-      expenses: []
-    }
+      expenses: [],
+    },
   });
 
   const fetchFundDetails = async () => {
@@ -30,7 +32,7 @@ export default function FundsDetailsScreen({ navigation }) {
       const [fundRes, loansRes, expensesRes] = await Promise.all([
         fundAPI.getFundSummary(),
         fundAPI.getLoans(),
-        fundAPI.getExpenses()
+        fundAPI.getExpenses(),
       ]);
 
       setFundData({
@@ -39,11 +41,11 @@ export default function FundsDetailsScreen({ navigation }) {
         totalExpenses: fundRes.data?.totalExpenses || 0,
         breakdown: {
           loans: loansRes.data || [],
-          expenses: expensesRes.data || []
-        }
+          expenses: expensesRes.data || [],
+        },
       });
     } catch (error) {
-      console.error('Error fetching fund details:', error);
+      console.error("Error fetching fund details:", error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -68,13 +70,13 @@ export default function FundsDetailsScreen({ navigation }) {
   }
 
   return (
-    <ScrollView 
+    <ScrollView
       style={styles.container}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          colors={['#007AFF']}
+          colors={["#007AFF"]}
         />
       }
     >
@@ -82,60 +84,91 @@ export default function FundsDetailsScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={28} color="#007AFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>Funds Details</Text>
+        <Text style={styles.title}>{t("admin.fundsDetails.title")}</Text>
       </View>
 
       <View style={styles.summarySection}>
         <View style={styles.summaryItem}>
-          <Text style={styles.summaryLabel}>Total Fund</Text>
-          <Text style={styles.summaryValue}>₹{fundData.totalFund.toFixed(2)}</Text>
+          <Text style={styles.summaryLabel}>
+            {t("admin.fundsDetails.totalFund")}
+          </Text>
+          <Text style={styles.summaryValue}>
+            ₹{fundData.totalFund.toFixed(2)}
+          </Text>
         </View>
         <View style={styles.summaryItem}>
-          <Text style={styles.summaryLabel}>Total Loans</Text>
-          <Text style={styles.summaryValue}>₹{fundData.totalLoans.toFixed(2)}</Text>
+          <Text style={styles.summaryLabel}>
+            {t("admin.fundsDetails.totalLoans")}
+          </Text>
+          <Text style={styles.summaryValue}>
+            ₹{fundData.totalLoans.toFixed(2)}
+          </Text>
         </View>
         <View style={styles.summaryItem}>
-          <Text style={styles.summaryLabel}>Total Expenses</Text>
-          <Text style={styles.summaryValue}>₹{fundData.totalExpenses.toFixed(2)}</Text>
+          <Text style={styles.summaryLabel}>
+            {t("admin.fundsDetails.totalExpenses")}
+          </Text>
+          <Text style={styles.summaryValue}>
+            ₹{fundData.totalExpenses.toFixed(2)}
+          </Text>
         </View>
       </View>
 
       <View style={styles.graphSection}>
-        <Text style={styles.graphLabel}>Loans & Expenses Breakdown</Text>
-        {fundData.breakdown.loans.length === 0 && fundData.breakdown.expenses.length === 0 ? (
+        <Text style={styles.graphLabel}>
+          {t("admin.fundsDetails.breakdown")}
+        </Text>
+        {fundData.breakdown.loans.length === 0 &&
+        fundData.breakdown.expenses.length === 0 ? (
           <View style={styles.graphPlaceholder}>
-            <Text style={styles.graphPlaceholderText}>No data available</Text>
+            <Text style={styles.graphPlaceholderText}>
+              {t("common.noData")}
+            </Text>
           </View>
         ) : (
           <View style={styles.graphPlaceholder}>
-            <Text style={styles.graphPlaceholderText}>[Breakdown Graph Placeholder]</Text>
+            <Text style={styles.graphPlaceholderText}>
+              {t("admin.fundsDetails.graphPlaceholder")}
+            </Text>
           </View>
         )}
       </View>
 
       <View style={styles.listSection}>
-        <Text style={styles.listTitle}>Recent Loans</Text>
+        <Text style={styles.listTitle}>
+          {t("admin.fundsDetails.recentLoans")}
+        </Text>
         {fundData.breakdown.loans.length === 0 ? (
-          <Text style={styles.emptyText}>No recent loans</Text>
+          <Text style={styles.emptyText}>
+            {t("admin.fundsDetails.noRecentLoans")}
+          </Text>
         ) : (
           fundData.breakdown.loans.slice(0, 5).map((loan, index) => (
             <View key={loan._id} style={styles.listItem}>
               <Text style={styles.listItemTitle}>{loan.memberName}</Text>
-              <Text style={styles.listItemValue}>₹{loan.amount.toFixed(2)}</Text>
+              <Text style={styles.listItemValue}>
+                ₹{loan.amount.toFixed(2)}
+              </Text>
             </View>
           ))
         )}
       </View>
 
       <View style={styles.listSection}>
-        <Text style={styles.listTitle}>Recent Expenses</Text>
+        <Text style={styles.listTitle}>
+          {t("admin.fundsDetails.recentExpenses")}
+        </Text>
         {fundData.breakdown.expenses.length === 0 ? (
-          <Text style={styles.emptyText}>No recent expenses</Text>
+          <Text style={styles.emptyText}>
+            {t("admin.fundsDetails.noRecentExpenses")}
+          </Text>
         ) : (
           fundData.breakdown.expenses.slice(0, 5).map((expense, index) => (
             <View key={expense._id} style={styles.listItem}>
               <Text style={styles.listItemTitle}>{expense.description}</Text>
-              <Text style={styles.listItemValue}>₹{expense.amount.toFixed(2)}</Text>
+              <Text style={styles.listItemValue}>
+                ₹{expense.amount.toFixed(2)}
+              </Text>
             </View>
           ))
         )}
@@ -147,37 +180,37 @@ export default function FundsDetailsScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
     marginTop: 30,
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   title: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#007AFF',
+    fontWeight: "bold",
+    color: "#007AFF",
     marginLeft: 16,
   },
   summarySection: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     marginTop: 16,
     marginHorizontal: 16,
     borderRadius: 12,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 2,
@@ -187,17 +220,17 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   summaryItem: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   summaryLabel: {
     fontSize: 14,
-    color: '#666',
+    color: "#666",
     marginBottom: 4,
   },
   summaryValue: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
   },
   graphSection: {
     marginHorizontal: 16,
@@ -205,28 +238,28 @@ const styles = StyleSheet.create({
   },
   graphLabel: {
     fontSize: 16,
-    color: '#333',
+    color: "#333",
     marginBottom: 12,
   },
   graphPlaceholder: {
     height: 220,
-    backgroundColor: '#E5E5EA',
+    backgroundColor: "#E5E5EA",
     borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   graphPlaceholderText: {
-    color: '#999',
+    color: "#999",
     fontSize: 16,
-    fontStyle: 'italic',
+    fontStyle: "italic",
   },
   listSection: {
     marginHorizontal: 16,
     marginTop: 24,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     padding: 16,
     borderRadius: 12,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: {
       width: 0,
       height: 2,
@@ -237,32 +270,32 @@ const styles = StyleSheet.create({
   },
   listTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
     marginBottom: 12,
   },
   listItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   listItemTitle: {
     fontSize: 16,
-    color: '#333',
+    color: "#333",
   },
   listItemValue: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: "bold",
+    color: "#333",
   },
   emptyText: {
     fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
-    textAlign: 'center',
+    color: "#666",
+    fontStyle: "italic",
+    textAlign: "center",
     padding: 10,
   },
-}); 
+});

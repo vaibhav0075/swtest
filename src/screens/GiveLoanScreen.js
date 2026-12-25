@@ -1,17 +1,28 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import React, { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useApi } from '../hooks/useApi';
-import { loansAPI } from '../services/api';
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import { useCallback, useState } from "react";
+import {
+    Alert,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { useApi } from "../hooks/useApi";
+import { useTranslation } from "../i18n";
+import { loansAPI } from "../services/api";
 
 const GiveLoanScreen = () => {
   const route = useRoute();
   const navigation = useNavigation();
   const { member } = route.params;
+  const { t } = useTranslation();
 
-  const [amount, setAmount] = useState('');
-  const [interestRate, setInterestRate] = useState('');
+  const [amount, setAmount] = useState("");
+  const [interestRate, setInterestRate] = useState("");
   const [date, setDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -20,7 +31,7 @@ const GiveLoanScreen = () => {
 
   const handleSubmit = async () => {
     if (!amount || !interestRate) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t("common.error"), t("shared.giveLoan.fillAllFields"));
       return;
     }
 
@@ -32,11 +43,16 @@ const GiveLoanScreen = () => {
         date: date.toISOString(),
       });
 
-      Alert.alert('Success', 'Loan created successfully', [
-        { text: 'OK', onPress: () => navigation.goBack() }
-      ]);
+      Alert.alert(
+        t("common.success"),
+        t("shared.giveLoan.loanCreatedSuccess"),
+        [{ text: t("common.ok"), onPress: () => navigation.goBack() }],
+      );
     } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to create loan');
+      Alert.alert(
+        t("common.error"),
+        error.response?.data?.message || t("shared.giveLoan.loanCreateFailed"),
+      );
     }
   };
 
@@ -50,8 +66,8 @@ const GiveLoanScreen = () => {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     // Reset input fields on refresh
-    setAmount('');
-    setInterestRate('');
+    setAmount("");
+    setInterestRate("");
     setDate(new Date());
     setRefreshing(false);
   }, []);
@@ -64,37 +80,39 @@ const GiveLoanScreen = () => {
       }
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Give Loan</Text>
+        <Text style={styles.title}>{t("shared.giveLoan.title")}</Text>
         <Text style={styles.subtitle}>{member.name}</Text>
       </View>
 
       <View style={styles.form}>
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Amount (₹)</Text>
+          <Text style={styles.label}>{t("shared.giveLoan.amountLabel")}</Text>
           <TextInput
-            style={[styles.input, { color: 'black' }]}
+            style={[styles.input, { color: "black" }]}
             value={amount}
             onChangeText={setAmount}
             keyboardType="numeric"
-            placeholder="Enter loan amount"
+            placeholder={t("shared.giveLoan.amountPlaceholder")}
             placeholderTextColor="black"
           />
         </View>
 
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Interest Rate (%)</Text>
+          <Text style={styles.label}>
+            {t("shared.giveLoan.interestRateLabel")}
+          </Text>
           <TextInput
-            style={[styles.input, { color: 'black' }]}
+            style={[styles.input, { color: "black" }]}
             value={interestRate}
             onChangeText={setInterestRate}
             keyboardType="numeric"
-            placeholder="Enter interest rate"
+            placeholder={t("shared.giveLoan.interestRatePlaceholder")}
             placeholderTextColor="black"
           />
         </View>
 
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Date</Text>
+          <Text style={styles.label}>{t("common.date")}</Text>
           <TouchableOpacity
             style={styles.dateButton}
             onPress={() => setShowDatePicker(true)}
@@ -119,7 +137,9 @@ const GiveLoanScreen = () => {
           disabled={loading}
         >
           <Text style={styles.submitButtonText}>
-            {loading ? 'Creating...' : 'Create Loan'}
+            {loading
+              ? t("shared.giveLoan.creating")
+              : t("shared.giveLoan.submit")}
           </Text>
         </TouchableOpacity>
 
@@ -132,33 +152,33 @@ const GiveLoanScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: "#f5f5f5",
     paddingTop: 20,
   },
   header: {
-    backgroundColor: 'white',
+    backgroundColor: "white",
     padding: 16,
     marginBottom: 16,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: "#666",
   },
   form: {
-    backgroundColor: 'white',
+    backgroundColor: "white",
     padding: 16,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -169,45 +189,45 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     marginBottom: 8,
-    color: '#333',
+    color: "#333",
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: "#ddd",
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
   },
   dateButton: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: "#ddd",
     borderRadius: 8,
     padding: 12,
   },
   dateButtonText: {
     fontSize: 16,
-    color: '#333',
+    color: "#333",
   },
   submitButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     padding: 16,
     borderRadius: 8,
-    alignItems: 'center',
+    alignItems: "center",
     marginTop: 16,
   },
   submitButtonDisabled: {
-    backgroundColor: '#ccc',
+    backgroundColor: "#ccc",
   },
   submitButtonText: {
-    color: 'white',
+    color: "white",
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   errorText: {
-    color: '#ff4444',
-    textAlign: 'center',
+    color: "#ff4444",
+    textAlign: "center",
     marginTop: 16,
   },
 });
 
-export default GiveLoanScreen; 
+export default GiveLoanScreen;

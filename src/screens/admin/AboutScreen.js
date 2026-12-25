@@ -11,8 +11,10 @@ import {
     View
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useTranslation } from '../../i18n';
 
 export default function AboutScreen({ navigation }) {
+  const { t } = useTranslation();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updating, setUpdating] = useState(false);
 
@@ -25,15 +27,15 @@ export default function AboutScreen({ navigation }) {
       
       if (update.isAvailable) {
         Alert.alert(
-          'Update Available',
-          'A new version of the app is available. Would you like to update now?',
+          t('manage.about.updateAvailable'),
+          t('manage.about.updateAvailableMessage'),
           [
             {
-              text: 'Later',
+              text: t('manage.about.later'),
               style: 'cancel',
             },
             {
-              text: 'Update Now',
+              text: t('manage.about.updateNow'),
               onPress: async () => {
                 try {
                   setUpdating(true);
@@ -41,7 +43,7 @@ export default function AboutScreen({ navigation }) {
                   await Updates.reloadAsync();
                 } catch (error) {
                   console.error('Error updating app:', error);
-                  Alert.alert('Error', 'Failed to update the app. Please try again later.');
+                  Alert.alert(t('common.error'), t('manage.about.updateFailed'));
                 } finally {
                   setUpdating(false);
                 }
@@ -50,11 +52,11 @@ export default function AboutScreen({ navigation }) {
           ]
         );
       } else {
-        Alert.alert('No Updates', 'You are using the latest version of the app.');
+        Alert.alert(t('manage.about.noUpdates'), t('manage.about.latestVersion'));
       }
     } catch (error) {
       console.error('Error checking for updates:', error);
-      Alert.alert('Error', 'Failed to check for updates. Please try again later.');
+      Alert.alert(t('common.error'), t('manage.about.checkFailed'));
     } finally {
       setCheckingUpdate(false);
     }
@@ -74,15 +76,15 @@ export default function AboutScreen({ navigation }) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Icon name="arrow-left" size={28} color="#007AFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>About</Text>
+        <Text style={styles.title}>{t('manage.about.title')}</Text>
       </View>
 
       <View style={styles.content}>
         <View style={styles.appInfo}>
           <Icon name="bank" size={64} color="#007AFF" />
           <Text style={styles.appName}>Swanidhi</Text>
-          <Text style={styles.appDescription}>Loan Management System</Text>
-          <Text style={styles.version}>Version {currentVersion}</Text>
+          <Text style={styles.appDescription}>{t('manage.about.appDescription')}</Text>
+          <Text style={styles.version}>{t('manage.about.versionLabel', { version: currentVersion })}</Text>
         </View>
 
         <View style={styles.section}>
@@ -97,7 +99,7 @@ export default function AboutScreen({ navigation }) {
               <>
                 <Icon name="update" size={24} color="#FFFFFF" />
                 <Text style={styles.updateButtonText}>
-                  {checkingUpdate ? 'Checking...' : updating ? 'Updating...' : 'Check for Updates'}
+                  {checkingUpdate ? t('manage.about.checking') : updating ? t('manage.about.updatingLabel') : t('manage.about.checkForUpdates')}
                 </Text>
               </>
             )}
@@ -106,19 +108,19 @@ export default function AboutScreen({ navigation }) {
 
         <View style={styles.section}>
           <TouchableOpacity style={styles.linkItem} onPress={openPrivacyPolicy}>
-            <Text style={styles.linkText}>Privacy Policy</Text>
+            <Text style={styles.linkText}>{t('manage.about.privacyPolicy')}</Text>
             <Icon name="chevron-right" size={24} color="#8E8E93" />
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.linkItem} onPress={openTermsOfService}>
-            <Text style={styles.linkText}>Terms of Service</Text>
+            <Text style={styles.linkText}>{t('manage.about.termsOfService')}</Text>
             <Icon name="chevron-right" size={24} color="#8E8E93" />
           </TouchableOpacity>
         </View>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>
-            © {new Date().getFullYear()} Swanidhi. All rights reserved.
+            {t('manage.about.copyright', { year: new Date().getFullYear() })}
           </Text>
         </View>
       </View>

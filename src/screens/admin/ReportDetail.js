@@ -1,25 +1,33 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { Picker } from '@react-native-picker/picker';
-import * as FileSystem from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import React, { useCallback, useEffect, useState } from 'react';
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { Picker } from "@react-native-picker/picker";
+import * as FileSystem from "expo-file-system";
+import * as MediaLibrary from "expo-media-library";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { fundAPI, installmentsAPI, loansAPI, membersAPI } from '../../services/api';
+    ActivityIndicator,
+    Alert,
+    RefreshControl,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import Icon from "react-native-vector-icons/MaterialCommunityIcons";
+import { useTranslation } from "../../i18n";
+import {
+    fundAPI,
+    installmentsAPI,
+    loansAPI,
+    membersAPI,
+} from "../../services/api";
 
 export default function ReportDetail({ route, navigation }) {
-  const { reportType, viewType, selectedMemberId, selectedMemberIds } = route.params;
+  const { t } = useTranslation();
+  const { reportType, viewType, selectedMemberId, selectedMemberIds } =
+    route.params;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reportData, setReportData] = useState(null);
@@ -29,7 +37,7 @@ export default function ReportDetail({ route, navigation }) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [dateType, setDateType] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   // Set default date range to first day of current month to today
   const today = new Date();
   const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -56,76 +64,95 @@ export default function ReportDetail({ route, navigation }) {
       setMembers(membersRes.data);
 
       switch (reportType) {
-        case '1': // Interest Report
+        case "1": // Interest Report
           // Use the new API endpoint for date range
           const [interestRes, membersRes] = await Promise.all([
-            fundAPI.getTotalInterestByRange(startDate.toISOString(), endDate.toISOString()),
+            fundAPI.getTotalInterestByRange(
+              startDate.toISOString(),
+              endDate.toISOString(),
+            ),
             membersAPI.getAll(),
           ]);
-          
+
           const totalInterest = interestRes.data?.totalInterest || 0;
           const distributions = interestRes.data?.distributions || [];
-          
-          if (viewType === 'overall') {
-            const perMemberInterest = totalInterest / (membersRes.data.length || 1);
+
+          if (viewType === "overall") {
+            const perMemberInterest =
+              totalInterest / (membersRes.data.length || 1);
             setReportData({
-              title: 'Interest Report',
+              title: t("admin.reportDetail.interestReport"),
               totalAmount: totalInterest,
               perMemberAmount: perMemberInterest,
               totalMembers: membersRes.data.length,
               date: new Date().toISOString(),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
-              distributions: distributions // Include distributions for reference
+              distributions: distributions, // Include distributions for reference
             });
-          } else if (viewType === 'individual') {
-            const member = membersRes.data.find(m => m._id === selectedMemberId);
-            
-            // Filter distributions for the selected member
-            const memberDistributions = distributions.filter(dist => 
-              dist.memberIds.includes(selectedMemberId)
+          } else if (viewType === "individual") {
+            const member = membersRes.data.find(
+              (m) => m._id === selectedMemberId,
             );
-            
+
+            // Filter distributions for the selected member
+            const memberDistributions = distributions.filter((dist) =>
+              dist.memberIds.includes(selectedMemberId),
+            );
+
             // Calculate total interest for the member
-            const memberTotalInterest = memberDistributions.reduce((sum, dist) => {
-              return sum + (dist.perMemberAmount || 0);
-            }, 0);
-            
+            const memberTotalInterest = memberDistributions.reduce(
+              (sum, dist) => {
+                return sum + (dist.perMemberAmount || 0);
+              },
+              0,
+            );
+
             setReportData({
-              title: `Interest Report - ${member?.name || 'Member'}`,
+              title: t("admin.reportDetail.interestReportMember", {
+                name: member?.name || t("admin.reportDetail.member"),
+              }),
               totalAmount: memberTotalInterest,
               date: new Date().toISOString(),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
-              distributions: memberDistributions // Include member's distributions
+              distributions: memberDistributions, // Include member's distributions
             });
-          } else if (viewType === 'collective') {
-            const selectedMembers = membersRes.data.filter(m => selectedMemberIds.includes(m._id));
-            
+          } else if (viewType === "collective") {
+            const selectedMembers = membersRes.data.filter((m) =>
+              selectedMemberIds.includes(m._id),
+            );
+
             // Get interest for each selected member
-            const memberInterests = selectedMembers.map(member => {
+            const memberInterests = selectedMembers.map((member) => {
               // Filter distributions for this member
-              const memberDistributions = distributions.filter(dist => 
-                dist.memberIds.includes(member._id)
+              const memberDistributions = distributions.filter((dist) =>
+                dist.memberIds.includes(member._id),
               );
-              
+
               // Calculate total interest for the member
-              const memberTotalInterest = memberDistributions.reduce((sum, dist) => {
-                return sum + (dist.perMemberAmount || 0);
-              }, 0);
-              
+              const memberTotalInterest = memberDistributions.reduce(
+                (sum, dist) => {
+                  return sum + (dist.perMemberAmount || 0);
+                },
+                0,
+              );
+
               return {
                 name: member.name,
                 amount: memberTotalInterest,
-                distributions: memberDistributions // Include member's distributions
+                distributions: memberDistributions, // Include member's distributions
               };
             });
-            
+
             // Calculate total interest for all selected members
-            const totalSelectedInterest = memberInterests.reduce((sum, member) => sum + member.amount, 0);
-            
+            const totalSelectedInterest = memberInterests.reduce(
+              (sum, member) => sum + member.amount,
+              0,
+            );
+
             setReportData({
-              title: 'Interest Report - Selected Members',
+              title: t("admin.reportDetail.interestReportSelected"),
               totalAmount: totalSelectedInterest,
               perMemberAmount: totalSelectedInterest / selectedMembers.length,
               totalMembers: selectedMembers.length,
@@ -133,42 +160,53 @@ export default function ReportDetail({ route, navigation }) {
               date: new Date().toISOString(),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
-              distributions: distributions // Include all distributions
+              distributions: distributions, // Include all distributions
             });
           }
           break;
 
-        case '2': // Loan Status Report (No date filtering on loans API)
+        case "2": // Loan Status Report (No date filtering on loans API)
           const loansRes = await loansAPI.getAll(); // No date params needed for this API call
           let relevantLoans = [];
-          
-          if (viewType === 'individual') {
-            relevantLoans = loansRes.data.filter(loan => loan.memberId?._id === selectedMemberId);
-          } else if (viewType === 'collective') {
-            relevantLoans = loansRes.data.filter(loan => selectedMemberIds.includes(loan.memberId?._id));
+
+          if (viewType === "individual") {
+            relevantLoans = loansRes.data.filter(
+              (loan) => loan.memberId?._id === selectedMemberId,
+            );
+          } else if (viewType === "collective") {
+            relevantLoans = loansRes.data.filter((loan) =>
+              selectedMemberIds.includes(loan.memberId?._id),
+            );
           } else {
             relevantLoans = loansRes.data;
           }
 
           setAllLoans(relevantLoans);
-          
+
           if (relevantLoans.length === 0) {
             setReportData({
-              title: viewType === 'individual' 
-                ? `Loan Status Report - ${members.find(m => m._id === selectedMemberId)?.name || 'Unknown'}`
-                : 'Loan Status Report',
+              title:
+                viewType === "individual"
+                  ? t("admin.reportDetail.loanStatusMember", {
+                      name:
+                        members.find((m) => m._id === selectedMemberId)?.name ||
+                        t("admin.reportDetail.unknown"),
+                    })
+                  : t("admin.reportDetail.loanStatusReport"),
               noLoans: true,
-              message: 'No loans found for the selected member(s)'
+              message: t("admin.reportDetail.noLoansFound"),
             });
           } else {
             // Sort loans by date in descending order and set the latest loan as selected
-            const sortedLoans = [...relevantLoans].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const sortedLoans = [...relevantLoans].sort(
+              (a, b) => new Date(b.date) - new Date(a.date),
+            );
             setSelectedLoan(sortedLoans[0]);
             updateReportData(sortedLoans[0]);
           }
           break;
 
-        case '3': // Member Activity Report
+        case "3": // Member Activity Report
           // Fetch members, and filter loans and installments by date range using the updated APIs
           const [allMembers, allLoans, allInstallments] = await Promise.all([
             membersAPI.getAll(),
@@ -181,116 +219,186 @@ export default function ReportDetail({ route, navigation }) {
           const filteredLoans = allLoans.data;
           const filteredInstallments = allInstallments.data;
 
-          if (viewType === 'overall') {
-            const memberActivity = allMembers.data.map(member => {
+          if (viewType === "overall") {
+            const memberActivity = allMembers.data.map((member) => {
               // Filter already filtered data by member ID
-              const memberLoans = filteredLoans.filter(loan => loan.memberId?._id === member._id);
-              const memberInstallments = filteredInstallments.filter(inst => inst.memberId?._id === member._id);
-              
+              const memberLoans = filteredLoans.filter(
+                (loan) => loan.memberId?._id === member._id,
+              );
+              const memberInstallments = filteredInstallments.filter(
+                (inst) => inst.memberId?._id === member._id,
+              );
+
               // Find last activity within the filtered range
               let lastActivity = null;
-              const lastLoanDate = memberLoans.length > 0 ? new Date(Math.max(...memberLoans.map(l => new Date(l.date)))) : null;
-              const lastInstallmentDate = memberInstallments.length > 0 ? new Date(Math.max(...memberInstallments.map(i => new Date(i.date)))) : null;
+              const lastLoanDate =
+                memberLoans.length > 0
+                  ? new Date(
+                      Math.max(...memberLoans.map((l) => new Date(l.date))),
+                    )
+                  : null;
+              const lastInstallmentDate =
+                memberInstallments.length > 0
+                  ? new Date(
+                      Math.max(
+                        ...memberInstallments.map((i) => new Date(i.date)),
+                      ),
+                    )
+                  : null;
 
               if (lastLoanDate && lastInstallmentDate) {
-                  lastActivity = new Date(Math.max(lastLoanDate, lastInstallmentDate));
+                lastActivity = new Date(
+                  Math.max(lastLoanDate, lastInstallmentDate),
+                );
               } else if (lastLoanDate) {
-                  lastActivity = lastLoanDate;
+                lastActivity = lastLoanDate;
               } else if (lastInstallmentDate) {
-                  lastActivity = lastInstallmentDate;
+                lastActivity = lastInstallmentDate;
               }
 
               return {
                 name: member.name,
                 memberId: member.memberId,
-                activeLoans: memberLoans.filter(loan => loan.status === 'active').length,
+                activeLoans: memberLoans.filter(
+                  (loan) => loan.status === "active",
+                ).length,
                 totalInstallments: memberInstallments.length,
                 lastActivity: lastActivity,
               };
             });
 
             // Filter members who had activity within the date range
-             const activeMembersInRange = memberActivity.filter(m => 
-                (m.activeLoans > 0 || m.totalInstallments > 0 || (m.lastActivity && isDateInRange(m.lastActivity)))
+            const activeMembersInRange = memberActivity.filter(
+              (m) =>
+                m.activeLoans > 0 ||
+                m.totalInstallments > 0 ||
+                (m.lastActivity && isDateInRange(m.lastActivity)),
             );
 
             setReportData({
-              title: 'Member Activity Report',
+              title: t("admin.reportDetail.memberActivityReport"),
               totalMembers: allMembers.data.length,
               activeMembers: activeMembersInRange.length,
               members: activeMembersInRange, // Only include members with activity in range for overall view
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
             });
-          } else if (viewType === 'individual') {
-            const member = allMembers.data.find(m => m._id === selectedMemberId);
-             // Filter already filtered data by member ID
-            const memberLoans = filteredLoans.filter(loan => loan.memberId?._id === selectedMemberId);
-            const memberInstallments = filteredInstallments.filter(inst => inst.memberId?._id === selectedMemberId);
+          } else if (viewType === "individual") {
+            const member = allMembers.data.find(
+              (m) => m._id === selectedMemberId,
+            );
+            // Filter already filtered data by member ID
+            const memberLoans = filteredLoans.filter(
+              (loan) => loan.memberId?._id === selectedMemberId,
+            );
+            const memberInstallments = filteredInstallments.filter(
+              (inst) => inst.memberId?._id === selectedMemberId,
+            );
 
-             // Find last activity within the filtered range
-              let lastActivity = null;
-              const lastLoanDate = memberLoans.length > 0 ? new Date(Math.max(...memberLoans.map(l => new Date(l.date)))) : null;
-              const lastInstallmentDate = memberInstallments.length > 0 ? new Date(Math.max(...memberInstallments.map(i => new Date(i.date)))) : null;
+            // Find last activity within the filtered range
+            let lastActivity = null;
+            const lastLoanDate =
+              memberLoans.length > 0
+                ? new Date(
+                    Math.max(...memberLoans.map((l) => new Date(l.date))),
+                  )
+                : null;
+            const lastInstallmentDate =
+              memberInstallments.length > 0
+                ? new Date(
+                    Math.max(
+                      ...memberInstallments.map((i) => new Date(i.date)),
+                    ),
+                  )
+                : null;
 
-              if (lastLoanDate && lastInstallmentDate) {
-                  lastActivity = new Date(Math.max(lastLoanDate, lastInstallmentDate));
-              } else if (lastLoanDate) {
-                  lastActivity = lastLoanDate;
-              } else if (lastInstallmentDate) {
-                  lastActivity = lastInstallmentDate;
-              }
+            if (lastLoanDate && lastInstallmentDate) {
+              lastActivity = new Date(
+                Math.max(lastLoanDate, lastInstallmentDate),
+              );
+            } else if (lastLoanDate) {
+              lastActivity = lastLoanDate;
+            } else if (lastInstallmentDate) {
+              lastActivity = lastInstallmentDate;
+            }
 
             setReportData({
-              title: `Member Activity Report - ${member?.name || 'Member'}`,
-              activeLoans: memberLoans.filter(loan => loan.status === 'active').length,
+              title: t("admin.reportDetail.memberActivityMember", {
+                name: member?.name || t("admin.reportDetail.member"),
+              }),
+              activeLoans: memberLoans.filter(
+                (loan) => loan.status === "active",
+              ).length,
               totalInstallments: memberInstallments.length,
               lastActivity: lastActivity,
-              loans: memberLoans.map(loan => ({
+              loans: memberLoans.map((loan) => ({
                 amount: loan.amount,
                 outstanding: loan.outstanding,
                 date: loan.date,
               })),
-              installments: memberInstallments.map(inst => ({
+              installments: memberInstallments.map((inst) => ({
                 amount: inst.amount,
                 date: inst.date,
               })),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
             });
-          } else if (viewType === 'collective') {
+          } else if (viewType === "collective") {
             const selectedMemberActivity = allMembers.data
-              .filter(member => selectedMemberIds.includes(member._id))
-              .map(member => {
+              .filter((member) => selectedMemberIds.includes(member._id))
+              .map((member) => {
                 // Filter already filtered data by member ID
-                const memberLoans = filteredLoans.filter(loan => loan.memberId?._id === member._id);
-                const memberInstallments = filteredInstallments.filter(inst => inst.memberId?._id === member._id);
-                 // Find last activity within the filtered range
+                const memberLoans = filteredLoans.filter(
+                  (loan) => loan.memberId?._id === member._id,
+                );
+                const memberInstallments = filteredInstallments.filter(
+                  (inst) => inst.memberId?._id === member._id,
+                );
+                // Find last activity within the filtered range
                 let lastActivity = null;
-                const lastLoanDate = memberLoans.length > 0 ? new Date(Math.max(...memberLoans.map(l => new Date(l.date)))) : null;
-                const lastInstallmentDate = memberInstallments.length > 0 ? new Date(Math.max(...memberInstallments.map(i => new Date(i.date)))) : null;
-  
+                const lastLoanDate =
+                  memberLoans.length > 0
+                    ? new Date(
+                        Math.max(...memberLoans.map((l) => new Date(l.date))),
+                      )
+                    : null;
+                const lastInstallmentDate =
+                  memberInstallments.length > 0
+                    ? new Date(
+                        Math.max(
+                          ...memberInstallments.map((i) => new Date(i.date)),
+                        ),
+                      )
+                    : null;
+
                 if (lastLoanDate && lastInstallmentDate) {
-                    lastActivity = new Date(Math.max(lastLoanDate, lastInstallmentDate));
+                  lastActivity = new Date(
+                    Math.max(lastLoanDate, lastInstallmentDate),
+                  );
                 } else if (lastLoanDate) {
-                    lastActivity = lastLoanDate;
+                  lastActivity = lastLoanDate;
                 } else if (lastInstallmentDate) {
-                    lastActivity = lastInstallmentDate;
+                  lastActivity = lastInstallmentDate;
                 }
                 return {
                   name: member.name,
                   memberId: member.memberId,
-                  activeLoans: memberLoans.filter(loan => loan.status === 'active').length,
+                  activeLoans: memberLoans.filter(
+                    (loan) => loan.status === "active",
+                  ).length,
                   totalInstallments: memberInstallments.length,
                   lastActivity: lastActivity,
                 };
               });
-             // Filter members who had activity within the date range for collective view
-            const activeSelectedMembersInRange = selectedMemberActivity.filter(m => 
-                (m.activeLoans > 0 || m.totalInstallments > 0 || (m.lastActivity && isDateInRange(m.lastActivity)))
+            // Filter members who had activity within the date range for collective view
+            const activeSelectedMembersInRange = selectedMemberActivity.filter(
+              (m) =>
+                m.activeLoans > 0 ||
+                m.totalInstallments > 0 ||
+                (m.lastActivity && isDateInRange(m.lastActivity)),
             );
             setReportData({
-              title: 'Member Activity Report - Selected Members',
+              title: t("admin.reportDetail.memberActivitySelected"),
               totalMembers: selectedMemberIds.length, // Total selected members count
               activeMembers: activeSelectedMembersInRange.length, // Count of selected members with activity in range
               members: activeSelectedMembersInRange, // Only include selected members with activity in range
@@ -300,53 +408,72 @@ export default function ReportDetail({ route, navigation }) {
           }
           break;
 
-        case '4': // Installment Collection Report
+        case "4": // Installment Collection Report
           // Fetch installments filtered by date range using the updated API
           const installmentsRes = await installmentsAPI.getAll(dateQueryParams); // Pass date params
-          
+
           // Data is already filtered by the API
           const filteredInstallmentsCollection = installmentsRes.data;
 
-          if (viewType === 'overall') {
-            const totalCollection = filteredInstallmentsCollection.reduce((sum, inst) => sum + inst.amount, 0);
+          if (viewType === "overall") {
+            const totalCollection = filteredInstallmentsCollection.reduce(
+              (sum, inst) => sum + inst.amount,
+              0,
+            );
             setReportData({
-              title: 'Installment Collection Report',
+              title: t("admin.reportDetail.installmentCollectionReport"),
               totalCollection,
               totalInstallments: filteredInstallmentsCollection.length,
-              installments: filteredInstallmentsCollection.map(inst => ({
-                memberName: inst.memberId?.name || 'Unknown',
+              installments: filteredInstallmentsCollection.map((inst) => ({
+                memberName:
+                  inst.memberId?.name || t("admin.reportDetail.unknown"),
                 amount: inst.amount,
                 date: inst.date,
               })),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
             });
-          } else if (viewType === 'individual') {
-            const memberInstallments = filteredInstallmentsCollection.filter(inst => inst.memberId?._id === selectedMemberId);
-            const totalCollection = memberInstallments.reduce((sum, inst) => sum + inst.amount, 0);
+          } else if (viewType === "individual") {
+            const memberInstallments = filteredInstallmentsCollection.filter(
+              (inst) => inst.memberId?._id === selectedMemberId,
+            );
+            const totalCollection = memberInstallments.reduce(
+              (sum, inst) => sum + inst.amount,
+              0,
+            );
             setReportData({
-              title: `Installment Collection Report - ${members.find(m => m._id === selectedMemberId)?.name || 'Member'}`,
+              title: t("admin.reportDetail.installmentCollectionMember", {
+                name:
+                  members.find((m) => m._id === selectedMemberId)?.name ||
+                  t("admin.reportDetail.member"),
+              }),
               totalCollection,
               totalInstallments: memberInstallments.length,
-              installments: memberInstallments.map(inst => ({
-                memberName: inst.memberId?.name || 'Unknown',
+              installments: memberInstallments.map((inst) => ({
+                memberName:
+                  inst.memberId?.name || t("admin.reportDetail.unknown"),
                 amount: inst.amount,
                 date: inst.date,
               })),
               startDate: startDate.toISOString(),
               endDate: endDate.toISOString(),
             });
-          } else if (viewType === 'collective') {
-            const selectedMemberInstallments = filteredInstallmentsCollection.filter(inst => 
-              selectedMemberIds.includes(inst.memberId?._id)
+          } else if (viewType === "collective") {
+            const selectedMemberInstallments =
+              filteredInstallmentsCollection.filter((inst) =>
+                selectedMemberIds.includes(inst.memberId?._id),
+              );
+            const totalCollection = selectedMemberInstallments.reduce(
+              (sum, inst) => sum + inst.amount,
+              0,
             );
-            const totalCollection = selectedMemberInstallments.reduce((sum, inst) => sum + inst.amount, 0);
             setReportData({
-              title: 'Installment Collection Report - Selected Members',
+              title: t("admin.reportDetail.installmentCollectionSelected"),
               totalCollection,
               totalInstallments: selectedMemberInstallments.length,
-              installments: selectedMemberInstallments.map(inst => ({
-                memberName: inst.memberId?.name || 'Unknown',
+              installments: selectedMemberInstallments.map((inst) => ({
+                memberName:
+                  inst.memberId?.name || t("admin.reportDetail.unknown"),
                 amount: inst.amount,
                 date: inst.date,
               })),
@@ -357,11 +484,11 @@ export default function ReportDetail({ route, navigation }) {
           break;
 
         default:
-          setError('Invalid report type');
+          setError(t("admin.reportDetail.invalidReportType"));
       }
     } catch (error) {
-      console.error('Error fetching report:', error);
-      setError('Failed to fetch report data');
+      console.error("Error fetching report:", error);
+      setError(t("admin.reportDetail.fetchFailed"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -370,7 +497,14 @@ export default function ReportDetail({ route, navigation }) {
 
   useEffect(() => {
     fetchReportDetail();
-  }, [reportType, viewType, selectedMemberId, selectedMemberIds, startDate, endDate]);
+  }, [
+    reportType,
+    viewType,
+    selectedMemberId,
+    selectedMemberIds,
+    startDate,
+    endDate,
+  ]);
 
   const updateReportData = async (loan) => {
     try {
@@ -386,19 +520,24 @@ export default function ReportDetail({ route, navigation }) {
           amount: repayment.amount || 0,
           date: repayment.date,
           installmentNumber: index + 1,
-          type: 'principal'
-        }))
+          type: "principal",
+        })),
       };
 
       // Calculate interest details from loan's interest payments
       const interestDetails = {
-        totalInterest: (loan.interestPayments || []).reduce((sum, payment) => sum + (payment.amount || 0), 0),
-        interestPayments: (loan.interestPayments || []).map((payment, index) => ({
-          amount: payment.amount || 0,
-          date: payment.date,
-          installmentNumber: index + 1,
-          type: 'interest'
-        }))
+        totalInterest: (loan.interestPayments || []).reduce(
+          (sum, payment) => sum + (payment.amount || 0),
+          0,
+        ),
+        interestPayments: (loan.interestPayments || []).map(
+          (payment, index) => ({
+            amount: payment.amount || 0,
+            date: payment.date,
+            installmentNumber: index + 1,
+            type: "interest",
+          }),
+        ),
       };
 
       // Create combined payment history with principal and interest together
@@ -409,24 +548,29 @@ export default function ReportDetail({ route, navigation }) {
           date: principal.date,
           repayment: {
             amount: principal.amount || 0,
-            date: principal.date
+            date: principal.date,
           },
-          interest: interest ? {
-            amount: interest.amount || 0,
-            date: interest.date
-          } : null
+          interest: interest
+            ? {
+                amount: interest.amount || 0,
+                date: interest.date,
+              }
+            : null,
         };
       });
 
       const loanData = {
-        title: viewType === 'individual' 
-          ? `Loan Status Report - ${loan.memberId?.name || 'Unknown'}`
-          : viewType === 'collective'
-            ? 'Loan Status Report - Selected Members'
-            : 'Loan Status Report',
+        title:
+          viewType === "individual"
+            ? t("admin.reportDetail.loanStatusMember", {
+                name: loan.memberId?.name || t("admin.reportDetail.unknown"),
+              })
+            : viewType === "collective"
+              ? t("admin.reportDetail.loanStatusSelected")
+              : t("admin.reportDetail.loanStatusReport"),
         loanDetails: {
-          memberName: loan.memberId?.name || 'Unknown',
-          memberId: loan.memberId?.memberId || 'N/A',
+          memberName: loan.memberId?.name || t("admin.reportDetail.unknown"),
+          memberId: loan.memberId?.memberId || "N/A",
           amount: loan.amount,
           outstanding: loan.outstanding || 0,
           repaid: loan.amount - (loan.outstanding || 0),
@@ -440,30 +584,30 @@ export default function ReportDetail({ route, navigation }) {
           paidInstallments: installmentDetails.paid,
           pendingInstallments: installmentDetails.pending,
           nextInstallmentDate: loan.nextInstallmentDate,
-          interestRate: '1',
-          loanDuration: loan.duration || 'N/A',
-          loanPurpose: loan.purpose || 'N/A'
-        }
+          interestRate: "1",
+          loanDuration: loan.duration || "N/A",
+          loanPurpose: loan.purpose || "N/A",
+        },
       };
 
       setReportData(loanData);
     } catch (error) {
-      console.error('Error updating report data:', error);
-      setError('Failed to update report data');
+      console.error("Error updating report data:", error);
+      setError(t("admin.reportDetail.updateFailed"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleLoanSelect = (loanId) => {
-    const selected = allLoans.find(loan => loan._id === loanId);
+    const selected = allLoans.find((loan) => loan._id === loanId);
     setSelectedLoan(selected);
     updateReportData(selected);
   };
 
   const handleDateChange = (event, selectedDate, type) => {
     const currentDate = selectedDate || new Date();
-    if (type === 'start') {
+    if (type === "start") {
       setStartDate(currentDate);
     } else {
       setEndDate(currentDate);
@@ -479,30 +623,33 @@ export default function ReportDetail({ route, navigation }) {
   const handleDownload = async () => {
     try {
       setLoading(true);
-      
+
       // Request permissions
       const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission Required', 'Please grant storage permission to download the report.');
+      if (status !== "granted") {
+        Alert.alert(
+          t("admin.reportDetail.permissionRequired"),
+          t("admin.reportDetail.permissionMessage"),
+        );
         return;
       }
 
-      let htmlContent = '';
+      let htmlContent = "";
       switch (reportData.type) {
-        case 'monthlyInterest':
+        case "monthlyInterest":
           htmlContent = generateMonthlyInterestPDF();
           break;
-        case 'loanStatus':
+        case "loanStatus":
           htmlContent = generateLoanStatusPDF();
           break;
-        case 'memberActivity':
+        case "memberActivity":
           htmlContent = generateMemberActivityPDF();
           break;
-        case 'installmentCollection':
+        case "installmentCollection":
           htmlContent = generateInstallmentCollectionPDF();
           break;
         default:
-          throw new Error('Invalid report type');
+          throw new Error("Invalid report type");
       }
 
       const { uri } = await Print.printToFileAsync({
@@ -512,37 +659,37 @@ export default function ReportDetail({ route, navigation }) {
       });
 
       // Create a unique filename with timestamp
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `${reportData.title.replace(/\s+/g, '_')}_${timestamp}.pdf`;
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const filename = `${reportData.title.replace(/\s+/g, "_")}_${timestamp}.pdf`;
       const destination = `${FileSystem.documentDirectory}${filename}`;
 
       // Copy the file to the documents directory
       await FileSystem.copyAsync({
         from: uri,
-        to: destination
+        to: destination,
       });
 
       // Save to media library
       const asset = await MediaLibrary.createAssetAsync(destination);
-      await MediaLibrary.createAlbumAsync('Swanidhi Reports', asset, false);
+      await MediaLibrary.createAlbumAsync("Swanidhi Reports", asset, false);
 
       Alert.alert(
-        'Success',
-        'Report has been downloaded successfully!',
+        t("common.success"),
+        t("admin.reportDetail.downloadSuccess"),
         [
           {
-            text: 'Open',
-            onPress: () => Sharing.shareAsync(destination)
+            text: t("admin.reportDetail.open"),
+            onPress: () => Sharing.shareAsync(destination),
           },
           {
-            text: 'OK',
-            style: 'cancel'
-          }
-        ]
+            text: t("common.ok"),
+            style: "cancel",
+          },
+        ],
       );
     } catch (error) {
-      console.error('Download error:', error);
-      Alert.alert('Error', 'Failed to download report. Please try again.');
+      console.error("Download error:", error);
+      Alert.alert(t("common.error"), t("admin.reportDetail.downloadFailed"));
     } finally {
       setLoading(false);
     }
@@ -551,23 +698,23 @@ export default function ReportDetail({ route, navigation }) {
   const handleShare = async () => {
     try {
       setLoading(true);
-      
-      let htmlContent = '';
+
+      let htmlContent = "";
       switch (reportData.type) {
-        case 'monthlyInterest':
+        case "monthlyInterest":
           htmlContent = generateMonthlyInterestPDF();
           break;
-        case 'loanStatus':
+        case "loanStatus":
           htmlContent = generateLoanStatusPDF();
           break;
-        case 'memberActivity':
+        case "memberActivity":
           htmlContent = generateMemberActivityPDF();
           break;
-        case 'installmentCollection':
+        case "installmentCollection":
           htmlContent = generateInstallmentCollectionPDF();
           break;
         default:
-          throw new Error('Invalid report type');
+          throw new Error("Invalid report type");
       }
 
       const { uri } = await Print.printToFileAsync({
@@ -577,26 +724,33 @@ export default function ReportDetail({ route, navigation }) {
       });
 
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('Sharing not available', 'Sharing is not available on this device');
+        Alert.alert(
+          t("admin.reportDetail.sharingNotAvailable"),
+          t("admin.reportDetail.sharingNotAvailableMessage"),
+        );
         return;
       }
 
       await Sharing.shareAsync(uri, {
-        mimeType: 'application/pdf',
-        dialogTitle: 'Share Report',
-        UTI: 'com.adobe.pdf'
+        mimeType: "application/pdf",
+        dialogTitle: t("admin.reportDetail.shareReport"),
+        UTI: "com.adobe.pdf",
       });
     } catch (error) {
-      console.error('Share error:', error);
-      Alert.alert('Error', 'Failed to share report. Please try again.');
+      console.error("Share error:", error);
+      Alert.alert(t("common.error"), t("admin.reportDetail.shareFailed"));
     } finally {
       setLoading(false);
     }
   };
 
   const generateMonthlyInterestPDF = () => {
-    const reportStartDate = reportData.startDate ? new Date(reportData.startDate).toLocaleDateString() : 'N/A';
-    const reportEndDate = reportData.endDate ? new Date(reportData.endDate).toLocaleDateString() : 'N/A';
+    const reportStartDate = reportData.startDate
+      ? new Date(reportData.startDate).toLocaleDateString()
+      : "N/A";
+    const reportEndDate = reportData.endDate
+      ? new Date(reportData.endDate).toLocaleDateString()
+      : "N/A";
     const generatedDate = new Date().toLocaleDateString();
 
     return `
@@ -638,25 +792,33 @@ export default function ReportDetail({ route, navigation }) {
           <div class="header">
             <img src="https://raw.githubusercontent.com/BeastVaibhav75/swtest/main/assets/images/logo.png" class="logo" />
             <div class="title">${reportData.title}</div>
-            <div class="date">Generated on: ${generatedDate}</div>
-            <div class="date">Period: ${reportStartDate} to ${reportEndDate}</div>
+            <div class="date">${t("admin.reportDetail.generatedOn", { date: generatedDate })}</div>
+            <div class="date">${t("admin.reportDetail.period", { start: reportStartDate, end: reportEndDate })}</div>
           </div>
 
           <div class="section">
             <div class="total-interest">
-              Total Interest: ₹${(reportData.totalAmount || 0).toFixed(2)}
+              ${t("admin.reportDetail.pdfTotalInterest", { amount: (reportData.totalAmount || 0).toFixed(2) })}
             </div>
             
-            ${(reportData.distributions || []).length > 0 ? `
+            ${
+              (reportData.distributions || []).length > 0
+                ? `
               <div class="distribution-list">
-                ${(reportData.distributions || []).map(dist => `
+                ${(reportData.distributions || [])
+                  .map(
+                    (dist) => `
                   <div class="distribution-item">
                     <span class="distribution-date">${new Date(dist.date).toLocaleDateString()}</span>
                     <span class="distribution-amount">₹${(dist.perMemberAmount || 0).toFixed(2)}</span>
                   </div>
-                `).join('')}
+                `,
+                  )
+                  .join("")}
               </div>
-            ` : ''}
+            `
+                : ""
+            }
           </div>
         </body>
       </html>
@@ -687,7 +849,7 @@ export default function ReportDetail({ route, navigation }) {
             <div class="header">
               <img src="https://raw.githubusercontent.com/BeastVaibhav75/swtest/main/assets/images/logo.png" class="logo" />
               <div class="title">${reportData.title}</div>
-              <div class="date">Generated on: ${generatedDate}</div>
+              <div class="date">${t("admin.reportDetail.generatedOn", { date: generatedDate })}</div>
             </div>
             <p>${reportData.message}</p>
           </body>
@@ -695,8 +857,12 @@ export default function ReportDetail({ route, navigation }) {
       `;
     }
 
-    const reportStartDate = reportData.startDate ? new Date(reportData.startDate).toLocaleDateString() : 'N/A';
-    const reportEndDate = reportData.endDate ? new Date(reportData.endDate).toLocaleDateString() : 'N/A';
+    const reportStartDate = reportData.startDate
+      ? new Date(reportData.startDate).toLocaleDateString()
+      : "N/A";
+    const reportEndDate = reportData.endDate
+      ? new Date(reportData.endDate).toLocaleDateString()
+      : "N/A";
     const generatedDate = new Date().toLocaleDateString();
 
     return `
@@ -724,103 +890,115 @@ export default function ReportDetail({ route, navigation }) {
           <div class="header">
             <img src="https://raw.githubusercontent.com/BeastVaibhav75/swtest/main/assets/images/logo.png" class="logo" />
             <div class="title">${reportData.title}</div>
-            <div class="date">Generated on: ${generatedDate}</div>
-            ${reportData.startDate ? `<div class="date">Date Range: ${reportStartDate} - ${reportEndDate}</div>` : ''}
+            <div class="date">${t("admin.reportDetail.generatedOn", { date: generatedDate })}</div>
+            ${reportData.startDate ? `<div class="date">${t("admin.reportDetail.dateRange", { start: reportStartDate, end: reportEndDate })}</div>` : ""}
           </div>
 
           <div class="section">
-            <h2>Member Information</h2>
+            <h2>${t("admin.reportDetail.memberInformation")}</h2>
             <table>
               <tr>
-                <th>Member Name</th>
+                <th>${t("admin.reportDetail.memberName")}</th>
                 <td>${reportData.loanDetails.memberName}</td>
               </tr>
               <tr>
-                <th>Member ID</th>
+                <th>${t("admin.reportDetail.memberId")}</th>
                 <td>${reportData.loanDetails.memberId}</td>
               </tr>
             </table>
           </div>
 
           <div class="section">
-            <h2>Loan Information</h2>
+            <h2>${t("admin.reportDetail.loanInformation")}</h2>
             <table>
               <tr>
-                <th>Loan Amount</th>
+                <th>${t("admin.reportDetail.loanAmount")}</th>
                 <td>₹${reportData.loanDetails.amount.toFixed(2)}</td>
               </tr>
               <tr>
-                <th>Status</th>
+                <th>${t("common.status")}</th>
                 <td>${reportData.loanDetails.status.toUpperCase()}</td>
               </tr>
               <tr>
-                <th>Interest Rate</th>
+                <th>${t("admin.reportDetail.interestRate")}</th>
                 <td>${reportData.loanDetails.interestRate}%</td>
               </tr>
               <tr>
-                <th>Loan Duration</th>
+                <th>${t("admin.reportDetail.loanDuration")}</th>
                 <td>${reportData.loanDetails.loanDuration}</td>
               </tr>
               <tr>
-                <th>Loan Purpose</th>
+                <th>${t("admin.reportDetail.loanPurpose")}</th>
                 <td>${reportData.loanDetails.loanPurpose}</td>
               </tr>
             </table>
           </div>
 
           <div class="section">
-            <h2>Payment Information</h2>
+            <h2>${t("admin.reportDetail.paymentInformation")}</h2>
             <table>
-              ${reportData.loanDetails.status === 'active' ? `
+              ${
+                reportData.loanDetails.status === "active"
+                  ? `
                 <tr>
-                  <th>Outstanding</th>
+                  <th>${t("admin.reportDetail.outstanding")}</th>
                   <td>₹${reportData.loanDetails.outstanding.toFixed(2)}</td>
                 </tr>
-              ` : ''}
+              `
+                  : ""
+              }
               <tr>
-                <th>Repaid</th>
+                <th>${t("admin.reportDetail.repaid")}</th>
                 <td>₹${reportData.loanDetails.repaid.toFixed(2)}</td>
               </tr>
               <tr>
-                <th>Interest Paid</th>
+                <th>${t("admin.reportDetail.interestPaid")}</th>
                 <td>₹${reportData.loanDetails.interestPaid.toFixed(2)}</td>
               </tr>
             </table>
           </div>
 
           <div class="section">
-            <h2>Payment History</h2>
+            <h2>${t("admin.reportDetail.paymentHistory")}</h2>
             <table>
               <tr>
-                <th>Date</th>
-                <th>Payment #</th>
-                <th>Principal</th>
-                <th>Interest</th>
+                <th>${t("common.date")}</th>
+                <th>${t("admin.reportDetail.paymentNumber")}</th>
+                <th>${t("admin.reportDetail.principal")}</th>
+                <th>${t("admin.reportDetail.interest")}</th>
               </tr>
-              ${(reportData.loanDetails.paymentHistory || []).map(payment => `
+              ${(reportData.loanDetails.paymentHistory || [])
+                .map(
+                  (payment) => `
                 <tr>
                   <td>${new Date(payment.date).toLocaleDateString()}</td>
                   <td>${payment.installmentNumber}</td>
                   <td>₹${payment.repayment.amount.toFixed(2)}</td>
-                  <td>${payment.interest ? `₹${payment.interest.amount.toFixed(2)}` : '-'}</td>
+                  <td>${payment.interest ? `₹${payment.interest.amount.toFixed(2)}` : "-"}</td>
                 </tr>
-              `).join('')}
+              `,
+                )
+                .join("")}
             </table>
           </div>
 
           <div class="section">
-            <h2>Important Dates</h2>
+            <h2>${t("admin.reportDetail.importantDates")}</h2>
             <table>
               <tr>
-                <th>Start Date</th>
+                <th>${t("admin.reportDetail.startDate")}</th>
                 <td>${new Date(reportData.loanDetails.date).toLocaleDateString()}</td>
               </tr>
-              ${reportData.loanDetails.status === 'completed' ? `
+              ${
+                reportData.loanDetails.status === "completed"
+                  ? `
                 <tr>
-                  <th>Completion Date</th>
+                  <th>${t("admin.reportDetail.completionDate")}</th>
                   <td>${new Date(reportData.loanDetails.completionDate).toLocaleDateString()}</td>
                 </tr>
-              ` : ''}
+              `
+                  : ""
+              }
             </table>
           </div>
         </body>
@@ -829,8 +1007,12 @@ export default function ReportDetail({ route, navigation }) {
   };
 
   const generateMemberActivityPDF = () => {
-    const reportStartDate = reportData.startDate ? new Date(reportData.startDate).toLocaleDateString() : 'N/A';
-    const reportEndDate = reportData.endDate ? new Date(reportData.endDate).toLocaleDateString() : 'N/A';
+    const reportStartDate = reportData.startDate
+      ? new Date(reportData.startDate).toLocaleDateString()
+      : "N/A";
+    const reportEndDate = reportData.endDate
+      ? new Date(reportData.endDate).toLocaleDateString()
+      : "N/A";
     const generatedDate = new Date().toLocaleDateString();
 
     return `
@@ -857,44 +1039,48 @@ export default function ReportDetail({ route, navigation }) {
         <body>
           <div class="header">
             <img src="https://raw.githubusercontent.com/BeastVaibhav75/swtest/main/assets/images/logo.png" class="logo" />
-            <div class="title">${reportData.title || 'Member Activity Report'}</div>
-            <div class="date">Generated on: ${generatedDate}</div>
-            ${reportData.startDate ? `<div class="date">Date Range: ${reportStartDate} - ${reportEndDate}</div>` : ''}
+            <div class="title">${reportData.title || "Member Activity Report"}</div>
+            <div class="date">${t("admin.reportDetail.generatedOn", { date: generatedDate })}</div>
+            ${reportData.startDate ? `<div class="date">${t("admin.reportDetail.dateRange", { start: reportStartDate, end: reportEndDate })}</div>` : ""}
           </div>
 
           <div class="section">
-            <h2>Summary</h2>
+            <h2>${t("admin.reportDetail.summary")}</h2>
             <table>
               <tr>
-                <th>Total Members</th>
+                <th>${t("admin.reportDetail.totalMembers")}</th>
                 <td>${reportData.totalMembers || 0}</td>
               </tr>
               <tr>
-                <th>Active Members</th>
+                <th>${t("admin.reportDetail.activeMembers")}</th>
                 <td>${reportData.activeMembers || 0}</td>
               </tr>
             </table>
           </div>
 
           <div class="section">
-            <h2>Member Details</h2>
+            <h2>${t("admin.reportDetail.memberDetails")}</h2>
             <table>
               <tr>
-                <th>Member Name</th>
-                <th>Member ID</th>
-                <th>Active Loans</th>
-                <th>Total Installments</th>
-                <th>Last Activity</th>
+                <th>${t("admin.reportDetail.memberName")}</th>
+                <th>${t("admin.reportDetail.memberId")}</th>
+                <th>${t("admin.reportDetail.activeLoans")}</th>
+                <th>${t("admin.reportDetail.totalInstallments")}</th>
+                <th>${t("admin.reportDetail.lastActivity")}</th>
               </tr>
-              ${(reportData.members || []).map(member => `
+              ${(reportData.members || [])
+                .map(
+                  (member) => `
                 <tr>
-                  <td>${member.name || 'N/A'}</td>
-                  <td>${member.memberId || 'N/A'}</td>
+                  <td>${member.name || "N/A"}</td>
+                  <td>${member.memberId || "N/A"}</td>
                   <td>${member.activeLoans || 0}</td>
                   <td>${member.totalInstallments || 0}</td>
-                  <td>${member.lastActivity ? new Date(member.lastActivity).toLocaleDateString() : 'N/A'}</td>
+                  <td>${member.lastActivity ? new Date(member.lastActivity).toLocaleDateString() : "N/A"}</td>
                 </tr>
-              `).join('')}
+              `,
+                )
+                .join("")}
             </table>
           </div>
         </body>
@@ -903,8 +1089,12 @@ export default function ReportDetail({ route, navigation }) {
   };
 
   const generateInstallmentCollectionPDF = () => {
-    const reportStartDate = reportData.startDate ? new Date(reportData.startDate).toLocaleDateString() : 'N/A';
-    const reportEndDate = reportData.endDate ? new Date(reportData.endDate).toLocaleDateString() : 'N/A';
+    const reportStartDate = reportData.startDate
+      ? new Date(reportData.startDate).toLocaleDateString()
+      : "N/A";
+    const reportEndDate = reportData.endDate
+      ? new Date(reportData.endDate).toLocaleDateString()
+      : "N/A";
     const generatedDate = new Date().toLocaleDateString();
 
     return `
@@ -932,39 +1122,43 @@ export default function ReportDetail({ route, navigation }) {
           <div class="header">
             <img src="https://raw.githubusercontent.com/BeastVaibhav75/swtest/main/assets/images/logo.png" class="logo" />
             <div class="title">${reportData.title}</div>
-            <div class="date">Generated on: ${generatedDate}</div>
-            ${reportData.startDate ? `<div class="date">Date Range: ${reportStartDate} - ${reportEndDate}</div>` : ''}
+            <div class="date">${t("admin.reportDetail.generatedOn", { date: generatedDate })}</div>
+            ${reportData.startDate ? `<div class="date">${t("admin.reportDetail.dateRange", { start: reportStartDate, end: reportEndDate })}</div>` : ""}
           </div>
 
           <div class="section">
-            <h2>Summary</h2>
+            <h2>${t("admin.reportDetail.summary")}</h2>
             <table>
               <tr>
-                <th>Total Collection</th>
+                <th>${t("admin.reportDetail.totalCollection")}</th>
                 <td>₹${reportData.totalCollection.toFixed(2)}</td>
               </tr>
               <tr>
-                <th>Total Installments</th>
+                <th>${t("admin.reportDetail.totalInstallments")}</th>
                 <td>${reportData.totalInstallments}</td>
               </tr>
             </table>
           </div>
 
           <div class="section">
-            <h2>Recent Installments</h2>
+            <h2>${t("admin.reportDetail.recentInstallments")}</h2>
             <table>
               <tr>
-                <th>Member Name</th>
-                <th>Amount</th>
+                <th>${t("admin.reportDetail.memberName")}</th>
+                <th>${t("common.amount")}</th>
                 <th>Date</th>
               </tr>
-              ${(reportData.installments || []).map(inst => `
+              ${(reportData.installments || [])
+                .map(
+                  (inst) => `
                 <tr>
                   <td>${inst.memberName}</td>
                   <td>₹${inst.amount.toFixed(2)}</td>
                   <td>${new Date(inst.date).toLocaleDateString()}</td>
                 </tr>
-              `).join('')}
+              `,
+                )
+                .join("")}
             </table>
           </div>
         </body>
@@ -976,7 +1170,7 @@ export default function ReportDetail({ route, navigation }) {
     if (!reportData) return null;
 
     // Conditionally render date range picker for applicable reports
-    const showDatePickers = reportType !== '2';
+    const showDatePickers = reportType !== "2";
 
     return (
       <View>
@@ -984,35 +1178,43 @@ export default function ReportDetail({ route, navigation }) {
           <View style={styles.dateRangeContainer}>
             <Text style={styles.sectionTitle}>Select Date Range</Text>
             <View style={styles.datePickerContainer}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.datePickerButton}
-                onPress={() => showDatePickerModal('start')}
+                onPress={() => showDatePickerModal("start")}
               >
-                <Text style={styles.datePickerButtonText}>Start Date: {startDate.toLocaleDateString()}</Text>
+                <Text style={styles.datePickerButtonText}>
+                  Start Date: {startDate.toLocaleDateString()}
+                </Text>
               </TouchableOpacity>
-              {showDatePicker && dateType === 'start' && (
+              {showDatePicker && dateType === "start" && (
                 <DateTimePicker
                   testID="startDatePicker"
                   value={startDate}
                   mode="date"
                   display="default"
-                  onChange={(event, date) => handleDateChange(event, date, 'start')}
+                  onChange={(event, date) =>
+                    handleDateChange(event, date, "start")
+                  }
                 />
               )}
 
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.datePickerButton}
-                onPress={() => showDatePickerModal('end')}
+                onPress={() => showDatePickerModal("end")}
               >
-                <Text style={styles.datePickerButtonText}>End Date: {endDate.toLocaleDateString()}</Text>
+                <Text style={styles.datePickerButtonText}>
+                  End Date: {endDate.toLocaleDateString()}
+                </Text>
               </TouchableOpacity>
-              {showDatePicker && dateType === 'end' && (
+              {showDatePicker && dateType === "end" && (
                 <DateTimePicker
                   testID="endDatePicker"
                   value={endDate}
                   mode="date"
                   display="default"
-                  onChange={(event, date) => handleDateChange(event, date, 'end')}
+                  onChange={(event, date) =>
+                    handleDateChange(event, date, "end")
+                  }
                 />
               )}
             </View>
@@ -1026,20 +1228,24 @@ export default function ReportDetail({ route, navigation }) {
   const renderReportContentInner = () => {
     if (!reportData) return null;
     switch (reportType) {
-      case '1': // Interest Report
+      case "1": // Interest Report
         return (
           <View style={styles.section}>
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Total Interest</Text>
-              <Text style={styles.value}>₹{reportData.totalAmount.toFixed(2)}</Text>
+              <Text style={styles.value}>
+                ₹{reportData.totalAmount.toFixed(2)}
+              </Text>
             </View>
-            {viewType !== 'individual' && (
+            {viewType !== "individual" && (
               <View style={styles.summaryItem}>
                 <Text style={styles.label}>Per Member</Text>
-                <Text style={styles.value}>₹{reportData.perMemberAmount.toFixed(2)}</Text>
+                <Text style={styles.value}>
+                  ₹{reportData.perMemberAmount.toFixed(2)}
+                </Text>
               </View>
             )}
-            {viewType !== 'individual' && (
+            {viewType !== "individual" && (
               <View style={styles.summaryItem}>
                 <Text style={styles.label}>Total Members</Text>
                 <Text style={styles.value}>{reportData.totalMembers}</Text>
@@ -1047,20 +1253,24 @@ export default function ReportDetail({ route, navigation }) {
             )}
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Date</Text>
-              <Text style={styles.value}>{new Date(reportData.date).toLocaleDateString()}</Text>
+              <Text style={styles.value}>
+                {new Date(reportData.date).toLocaleDateString()}
+              </Text>
             </View>
-            {viewType === 'collective' && reportData.members && (
+            {viewType === "collective" && reportData.members && (
               <>
                 <Text style={styles.sectionTitle}>Member Details</Text>
                 {reportData.members.map((member, index) => (
                   <View key={index} style={styles.memberItem}>
                     <Text style={styles.memberName}>{member.name}</Text>
-                    <Text style={styles.memberAmount}>₹{member.amount.toFixed(2)}</Text>
+                    <Text style={styles.memberAmount}>
+                      ₹{member.amount.toFixed(2)}
+                    </Text>
                   </View>
                 ))}
               </>
             )}
-            {viewType === 'individual' && reportData.distributions && (
+            {viewType === "individual" && reportData.distributions && (
               <>
                 <Text style={styles.sectionTitle}>Distribution History</Text>
                 {reportData.distributions.map((dist, index) => (
@@ -1078,25 +1288,25 @@ export default function ReportDetail({ route, navigation }) {
           </View>
         );
 
-      case '2': // Loan Status Report
+      case "2": // Loan Status Report
         return renderLoanStatusReport();
 
-      case '3': // Member Activity Report
+      case "3": // Member Activity Report
         return (
           <View style={styles.section}>
-            {viewType !== 'individual' && (
+            {viewType !== "individual" && (
               <View style={styles.summaryItem}>
                 <Text style={styles.label}>Total Members</Text>
                 <Text style={styles.value}>{reportData.totalMembers}</Text>
               </View>
             )}
-            {viewType !== 'individual' && (
+            {viewType !== "individual" && (
               <View style={styles.summaryItem}>
                 <Text style={styles.label}>Active Members</Text>
                 <Text style={styles.value}>{reportData.activeMembers}</Text>
               </View>
             )}
-            {viewType === 'individual' && (
+            {viewType === "individual" && (
               <>
                 <View style={styles.summaryItem}>
                   <Text style={styles.label}>Active Loans</Text>
@@ -1104,17 +1314,21 @@ export default function ReportDetail({ route, navigation }) {
                 </View>
                 <View style={styles.summaryItem}>
                   <Text style={styles.label}>Total Installments</Text>
-                  <Text style={styles.value}>{reportData.totalInstallments}</Text>
+                  <Text style={styles.value}>
+                    {reportData.totalInstallments}
+                  </Text>
                 </View>
                 {reportData.lastActivity && (
                   <View style={styles.summaryItem}>
                     <Text style={styles.label}>Last Activity</Text>
-                    <Text style={styles.value}>{new Date(reportData.lastActivity).toLocaleDateString()}</Text>
+                    <Text style={styles.value}>
+                      {new Date(reportData.lastActivity).toLocaleDateString()}
+                    </Text>
                   </View>
                 )}
               </>
             )}
-            {viewType !== 'individual' ? (
+            {viewType !== "individual" ? (
               <>
                 <Text style={styles.sectionTitle}>Member Details</Text>
                 {reportData.members.map((member, index) => (
@@ -1122,12 +1336,17 @@ export default function ReportDetail({ route, navigation }) {
                     <Text style={styles.memberName}>{member.name}</Text>
                     <Text style={styles.memberId}>ID: {member.memberId}</Text>
                     <View style={styles.memberStats}>
-                      <Text style={styles.memberStat}>Active Loans: {member.activeLoans}</Text>
-                      <Text style={styles.memberStat}>Installments: {member.totalInstallments}</Text>
+                      <Text style={styles.memberStat}>
+                        Active Loans: {member.activeLoans}
+                      </Text>
+                      <Text style={styles.memberStat}>
+                        Installments: {member.totalInstallments}
+                      </Text>
                     </View>
                     {member.lastActivity && (
                       <Text style={styles.lastActivity}>
-                        Last Activity: {new Date(member.lastActivity).toLocaleDateString()}
+                        Last Activity:{" "}
+                        {new Date(member.lastActivity).toLocaleDateString()}
                       </Text>
                     )}
                   </View>
@@ -1138,15 +1357,23 @@ export default function ReportDetail({ route, navigation }) {
                 <Text style={styles.sectionTitle}>Active Loans</Text>
                 {reportData.loans.map((loan, index) => (
                   <View key={index} style={styles.loanItem}>
-                    <Text style={styles.loanAmount}>₹{loan.outstanding.toFixed(2)}</Text>
-                    <Text style={styles.loanDate}>{new Date(loan.date).toLocaleDateString()}</Text>
+                    <Text style={styles.loanAmount}>
+                      ₹{loan.outstanding.toFixed(2)}
+                    </Text>
+                    <Text style={styles.loanDate}>
+                      {new Date(loan.date).toLocaleDateString()}
+                    </Text>
                   </View>
                 ))}
                 <Text style={styles.sectionTitle}>Recent Installments</Text>
                 {reportData.installments.map((inst, index) => (
                   <View key={index} style={styles.installmentItem}>
-                    <Text style={styles.installmentAmount}>₹{inst.amount.toFixed(2)}</Text>
-                    <Text style={styles.installmentDate}>{new Date(inst.date).toLocaleDateString()}</Text>
+                    <Text style={styles.installmentAmount}>
+                      ₹{inst.amount.toFixed(2)}
+                    </Text>
+                    <Text style={styles.installmentDate}>
+                      {new Date(inst.date).toLocaleDateString()}
+                    </Text>
                   </View>
                 ))}
               </>
@@ -1154,12 +1381,14 @@ export default function ReportDetail({ route, navigation }) {
           </View>
         );
 
-      case '4': // Installment Collection Report
+      case "4": // Installment Collection Report
         return (
           <View style={styles.section}>
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Total Collection</Text>
-              <Text style={styles.value}>₹{reportData.totalCollection.toFixed(2)}</Text>
+              <Text style={styles.value}>
+                ₹{reportData.totalCollection.toFixed(2)}
+              </Text>
             </View>
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Total Installments</Text>
@@ -1168,11 +1397,17 @@ export default function ReportDetail({ route, navigation }) {
             <Text style={styles.sectionTitle}>Recent Installments</Text>
             {reportData.installments.map((inst, index) => (
               <View key={index} style={styles.installmentItem}>
-                {viewType !== 'individual' && (
-                  <Text style={styles.installmentMember}>{inst.memberName}</Text>
+                {viewType !== "individual" && (
+                  <Text style={styles.installmentMember}>
+                    {inst.memberName}
+                  </Text>
                 )}
-                <Text style={styles.installmentAmount}>₹{inst.amount.toFixed(2)}</Text>
-                <Text style={styles.installmentDate}>{new Date(inst.date).toLocaleDateString()}</Text>
+                <Text style={styles.installmentAmount}>
+                  ₹{inst.amount.toFixed(2)}
+                </Text>
+                <Text style={styles.installmentDate}>
+                  {new Date(inst.date).toLocaleDateString()}
+                </Text>
               </View>
             ))}
           </View>
@@ -1208,7 +1443,7 @@ export default function ReportDetail({ route, navigation }) {
               {allLoans.map((loan) => (
                 <Picker.Item
                   key={loan._id}
-                  label={`${loan.memberId?.name || 'Unknown'} - ₹${loan.amount} (${loan.status})`}
+                  label={`${loan.memberId?.name || "Unknown"} - ₹${loan.amount} (${loan.status})`}
                   value={loan._id}
                 />
               ))}
@@ -1221,7 +1456,9 @@ export default function ReportDetail({ route, navigation }) {
           <Text style={styles.sectionTitle}>Member Information</Text>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Member Name</Text>
-            <Text style={styles.value}>{reportData.loanDetails.memberName}</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.memberName}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Member ID</Text>
@@ -1232,66 +1469,95 @@ export default function ReportDetail({ route, navigation }) {
           <Text style={styles.sectionTitle}>Loan Information</Text>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Loan Amount</Text>
-            <Text style={styles.value}>₹{reportData.loanDetails.amount.toFixed(2)}</Text>
+            <Text style={styles.value}>
+              ₹{reportData.loanDetails.amount.toFixed(2)}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Status</Text>
-            <Text style={[
-              styles.value,
-              { color: reportData.loanDetails.status === 'active' ? '#34C759' : '#FF9500' }
-            ]}>
+            <Text
+              style={[
+                styles.value,
+                {
+                  color:
+                    reportData.loanDetails.status === "active"
+                      ? "#34C759"
+                      : "#FF9500",
+                },
+              ]}
+            >
               {reportData.loanDetails.status.toUpperCase()}
             </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Interest Rate</Text>
-            <Text style={styles.value}>{reportData.loanDetails.interestRate}%</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.interestRate}%
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Loan Duration</Text>
-            <Text style={styles.value}>{reportData.loanDetails.loanDuration} months</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.loanDuration} months
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Loan Purpose</Text>
-            <Text style={styles.value}>{reportData.loanDetails.loanPurpose}</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.loanPurpose}
+            </Text>
           </View>
 
           {/* Payment Information */}
           <Text style={styles.sectionTitle}>Payment Information</Text>
-          {reportData.loanDetails.status === 'active' && (
+          {reportData.loanDetails.status === "active" && (
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Outstanding</Text>
-              <Text style={styles.value}>₹{reportData.loanDetails.outstanding.toFixed(2)}</Text>
+              <Text style={styles.value}>
+                ₹{reportData.loanDetails.outstanding.toFixed(2)}
+              </Text>
             </View>
           )}
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Repaid</Text>
-            <Text style={styles.value}>₹{reportData.loanDetails.repaid.toFixed(2)}</Text>
+            <Text style={styles.value}>
+              ₹{reportData.loanDetails.repaid.toFixed(2)}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Interest Paid</Text>
-            <Text style={styles.value}>₹{reportData.loanDetails.interestPaid.toFixed(2)}</Text>
+            <Text style={styles.value}>
+              ₹{reportData.loanDetails.interestPaid.toFixed(2)}
+            </Text>
           </View>
 
           {/* Installment Information */}
           <Text style={styles.sectionTitle}>Installment Information</Text>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Total Installments</Text>
-            <Text style={styles.value}>{reportData.loanDetails.totalInstallments}</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.totalInstallments}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Paid Installments</Text>
-            <Text style={styles.value}>{reportData.loanDetails.paidInstallments}</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.paidInstallments}
+            </Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Pending Installments</Text>
-            <Text style={styles.value}>{reportData.loanDetails.pendingInstallments}</Text>
+            <Text style={styles.value}>
+              {reportData.loanDetails.pendingInstallments}
+            </Text>
           </View>
-          {reportData.loanDetails.status === 'active' && (
+          {reportData.loanDetails.status === "active" && (
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Next Installment Date</Text>
               <Text style={styles.value}>
-                {new Date(reportData.loanDetails.nextInstallmentDate).toLocaleDateString()}
+                {new Date(
+                  reportData.loanDetails.nextInstallmentDate,
+                ).toLocaleDateString()}
               </Text>
             </View>
           )}
@@ -1312,14 +1578,16 @@ export default function ReportDetail({ route, navigation }) {
                 <View style={styles.paymentDetails}>
                   <View style={styles.paymentRow}>
                     <Text style={styles.paymentLabel}>Repayment:</Text>
-                    <Text style={[styles.paymentAmount, { color: '#34C759' }]}>
+                    <Text style={[styles.paymentAmount, { color: "#34C759" }]}>
                       ₹{payment.repayment.amount.toFixed(2)}
                     </Text>
                   </View>
                   {payment.interest && (
                     <View style={styles.paymentRow}>
                       <Text style={styles.paymentLabel}>Interest:</Text>
-                      <Text style={[styles.paymentAmount, { color: '#007AFF' }]}>
+                      <Text
+                        style={[styles.paymentAmount, { color: "#007AFF" }]}
+                      >
                         ₹{payment.interest.amount.toFixed(2)}
                       </Text>
                     </View>
@@ -1335,13 +1603,17 @@ export default function ReportDetail({ route, navigation }) {
           <Text style={styles.sectionTitle}>Important Dates</Text>
           <View style={styles.summaryItem}>
             <Text style={styles.label}>Start Date</Text>
-            <Text style={styles.value}>{new Date(reportData.loanDetails.date).toLocaleDateString()}</Text>
+            <Text style={styles.value}>
+              {new Date(reportData.loanDetails.date).toLocaleDateString()}
+            </Text>
           </View>
-          {reportData.loanDetails.status === 'completed' && (
+          {reportData.loanDetails.status === "completed" && (
             <View style={styles.summaryItem}>
               <Text style={styles.label}>Completion Date</Text>
               <Text style={styles.value}>
-                {new Date(reportData.loanDetails.completionDate).toLocaleDateString()}
+                {new Date(
+                  reportData.loanDetails.completionDate,
+                ).toLocaleDateString()}
               </Text>
             </View>
           )}
@@ -1364,7 +1636,10 @@ export default function ReportDetail({ route, navigation }) {
       <View style={styles.errorContainer}>
         <Icon name="alert-circle" size={48} color="#FF3B30" />
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={fetchReportDetail}>
+        <TouchableOpacity
+          style={styles.retryButton}
+          onPress={fetchReportDetail}
+        >
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -1372,30 +1647,30 @@ export default function ReportDetail({ route, navigation }) {
   }
 
   return (
-    <ScrollView 
+    <ScrollView
       style={styles.container}
       refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-        />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
       }
     >
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+        >
           <Icon name="arrow-left" size={24} color="#007AFF" />
         </TouchableOpacity>
         <Text style={styles.title}>{reportData?.title}</Text>
         <View style={styles.headerButtons}>
-          <TouchableOpacity 
-            style={styles.headerButton} 
+          <TouchableOpacity
+            style={styles.headerButton}
             onPress={handleDownload}
             accessibilityLabel="Download Report"
           >
             <Icon name="download" size={24} color="#007AFF" />
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.headerButton} 
+          <TouchableOpacity
+            style={styles.headerButton}
             onPress={handleShare}
             accessibilityLabel="Share Report"
           >
@@ -1411,50 +1686,50 @@ export default function ReportDetail({ route, navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: "#F2F2F7",
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F2F2F7",
     marginTop: 30,
   },
   loadingText: {
     marginTop: 10,
-    color: '#666',
+    color: "#666",
   },
   errorContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F2F2F7",
     marginTop: 30,
     padding: 20,
   },
   errorText: {
     marginTop: 10,
-    color: '#FF3B30',
-    textAlign: 'center',
+    color: "#FF3B30",
+    textAlign: "center",
     fontSize: 16,
   },
   retryButton: {
     marginTop: 20,
     padding: 10,
-    backgroundColor: '#007AFF',
+    backgroundColor: "#007AFF",
     borderRadius: 8,
   },
   retryButtonText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 16,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   backButton: {
     marginRight: 16,
@@ -1462,277 +1737,277 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
     marginRight: 8,
   },
   section: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     margin: 8,
     padding: 16,
     borderRadius: 8,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
     marginTop: 20,
     marginBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
     paddingBottom: 8,
   },
   summaryItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   label: {
     fontSize: 16,
-    color: '#666666',
+    color: "#666666",
   },
   value: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   loanItem: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   loanMember: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   loanAmount: {
     fontSize: 14,
-    color: '#007AFF',
+    color: "#007AFF",
     marginTop: 4,
   },
   loanDate: {
     fontSize: 12,
-    color: '#666666',
+    color: "#666666",
     marginTop: 4,
   },
   memberItem: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   memberName: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   memberId: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
     marginTop: 4,
   },
   memberStats: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: 8,
   },
   memberStat: {
     fontSize: 14,
-    color: '#007AFF',
+    color: "#007AFF",
     marginRight: 16,
   },
   lastActivity: {
     fontSize: 12,
-    color: '#666666',
+    color: "#666666",
     marginTop: 8,
   },
   installmentItem: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   installmentMember: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   installmentAmount: {
     fontSize: 14,
-    color: '#34C759',
+    color: "#34C759",
     marginTop: 4,
   },
   installmentDate: {
     fontSize: 12,
-    color: '#666666',
+    color: "#666666",
     marginTop: 4,
   },
   memberAmount: {
     fontSize: 14,
-    color: '#007AFF',
+    color: "#007AFF",
     marginTop: 4,
   },
   loanDetailsContainer: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     borderRadius: 8,
     padding: 16,
   },
   noLoansContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     padding: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     margin: 8,
     borderRadius: 8,
   },
   noLoansText: {
     marginTop: 10,
     fontSize: 16,
-    color: '#8E8E93',
-    textAlign: 'center',
+    color: "#8E8E93",
+    textAlign: "center",
   },
   loanSelector: {
     marginBottom: 20,
   },
   selectorLabel: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 8,
-    color: '#000000',
+    color: "#000000",
   },
   pickerContainer: {
     borderWidth: 1,
-    borderColor: '#E5E5E5',
+    borderColor: "#E5E5E5",
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   picker: {
     height: 50,
   },
   interestPaymentItem: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   interestPaymentDate: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
   },
   interestPaymentAmount: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#007AFF',
+    fontWeight: "bold",
+    color: "#007AFF",
     marginTop: 4,
   },
   interestPaymentNumber: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
     marginTop: 4,
   },
   noInterestText: {
     fontSize: 14,
-    color: '#8E8E93',
-    fontStyle: 'italic',
-    textAlign: 'center',
+    color: "#8E8E93",
+    fontStyle: "italic",
+    textAlign: "center",
     marginVertical: 12,
   },
   paymentItem: {
-    backgroundColor: '#F8F8F8',
+    backgroundColor: "#F8F8F8",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   paymentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
   paymentDate: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
   },
   paymentNumber: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
   paymentDetails: {
     marginTop: 4,
   },
   paymentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginTop: 4,
   },
   paymentLabel: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
   },
   paymentAmount: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   noPaymentsText: {
     fontSize: 14,
-    color: '#8E8E93',
-    fontStyle: 'italic',
-    textAlign: 'center',
+    color: "#8E8E93",
+    fontStyle: "italic",
+    textAlign: "center",
     marginVertical: 12,
   },
   headerButtons: {
-    flexDirection: 'row',
-    marginLeft: 'auto',
+    flexDirection: "row",
+    marginLeft: "auto",
     gap: 8,
   },
   headerButton: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#F2F2F7',
+    backgroundColor: "#F2F2F7",
   },
   dateRangeContainer: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     margin: 8,
     padding: 16,
     borderRadius: 8,
   },
   datePickerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexDirection: "row",
+    justifyContent: "space-around",
     marginTop: 10,
   },
   datePickerButton: {
-    backgroundColor: '#F2F2F7',
+    backgroundColor: "#F2F2F7",
     padding: 10,
     borderRadius: 8,
   },
   datePickerButtonText: {
-    color: '#007AFF',
+    color: "#007AFF",
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   distributionItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     padding: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E5E5',
+    borderBottomColor: "#E5E5E5",
   },
   distributionDate: {
     fontSize: 14,
-    color: '#666666',
+    color: "#666666",
   },
   distributionAmount: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#000000',
+    fontWeight: "bold",
+    color: "#000000",
   },
-}); 
+});
