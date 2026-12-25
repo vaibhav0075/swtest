@@ -168,4 +168,14 @@ export const logsAPI = {
   exportLogs: (type, params) => api.get(`/logs/export/${type}`, { params, responseType: 'blob' }),
 };
 
+// Notifications API
+export const notificationsAPI = {
+  registerToken: (token) => api.post('/notifications/register-token', { token }),
+  send: (data) => api.post('/notifications', data),
+  getAll: () => api.get('/notifications'),
+  getUnreadCount: () => api.get('/notifications/unread-count'),
+  markRead: (id) => api.post(`/notifications/${id}/read`),
+  markAllRead: () => api.post('/notifications/read-all'),
+};
+
 export default api; 

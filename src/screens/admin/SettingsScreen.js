@@ -80,7 +80,7 @@ export default function SettingsScreen({ navigation }) {
         navigation.navigate("ChangePassword");
         break;
       case "notifications":
-        // Handle notifications settings
+        navigation.navigate("SendNotification");
         break;
       case "appSettings":
         navigation.navigate("AppSettings");
@@ -176,6 +176,16 @@ export default function SettingsScreen({ navigation }) {
             <Icon name="account-group" size={24} color="#FFFFFF" />
           </View>
           <Text style={styles.settingTitle}>{t("settings.manageMembers")}</Text>
+          <Icon name="chevron-right" size={24} color="#8E8E93" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.settingItem}
+          onPress={() => navigation.navigate("SendNotification")}
+        >
+          <View style={[styles.iconContainer, { backgroundColor: "#FF9500" }]}>
+            <Icon name="bell-plus" size={24} color="#FFFFFF" />
+          </View>
+          <Text style={styles.settingTitle}>{t("notify.admin.sendTitle")}</Text>
           <Icon name="chevron-right" size={24} color="#8E8E93" />
         </TouchableOpacity>
       </View>

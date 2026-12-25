@@ -4,6 +4,7 @@ import common from "./common";
 import manage from "./manage";
 import member from "./member";
 import nav from "./nav";
+import notify from "./notify";
 import settings from "./settings";
 import shared from "./shared";
 import tabs from "./tabs";
@@ -18,4 +19,5 @@ export default {
   admin,
   manage,
   shared,
+  notify,
 };

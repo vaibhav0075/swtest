@@ -44,6 +44,10 @@ const userSchema = new mongoose.Schema({
     type: Number,
     default: 0
   },
+  expoPushTokens: {
+    type: [String],
+    default: [],
+  },
   resetPasswordToken: String,
   resetPasswordExpires: Date,
   createdAt: {

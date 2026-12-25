@@ -11,6 +11,7 @@ import LoginScreen from "../screens/LoginScreen";
 // Admin Screens
 import { useEffect, useState } from "react";
 import { Alert, BackHandler, Platform } from "react-native";
+import usePushNotifications from "../hooks/usePushNotifications";
 import AboutScreen from "../screens/admin/AboutScreen";
 import ActivitiesScreen from "../screens/admin/ActivitiesScreen";
 import AddMember from "../screens/admin/AddMember";
@@ -24,6 +25,7 @@ import ManageMembers from "../screens/admin/ManageMembers";
 import MemberDetailScreen from "../screens/admin/MemberDetailScreen";
 import ReportDetail from "../screens/admin/ReportDetail";
 import ReportsScreen from "../screens/admin/ReportsScreen";
+import SendNotificationScreen from "../screens/admin/SendNotificationScreen";
 import SettingsScreen from "../screens/admin/SettingsScreen";
 import ShareValueGrowthScreen from "../screens/admin/ShareValueGrowthScreen";
 import UpdateLoansScreen from "../screens/admin/UpdateLoansScreen";
@@ -31,6 +33,7 @@ import UpdatePage from "../screens/admin/UpdatePage";
 import AppSettings from "../screens/AppSettings";
 import GiveLoanScreen from "../screens/GiveLoanScreen";
 import LanguageScreen from "../screens/LanguageScreen";
+import NotificationsScreen from "../screens/member/NotificationsScreen";
 import PaymentHistory from "../screens/member/PaymentHistory";
 import ProfitBreakupScreen from "../screens/member/ProfitBreakupScreen";
 import RepaymentsScreen from "../screens/member/RepaymentsScreen";
@@ -146,6 +149,11 @@ const SettingsStack = () => (
       options={{ headerShown: false }}
     />
     <Stack.Screen
+      name="SendNotification"
+      component={SendNotificationScreen}
+      options={{ headerShown: false }}
+    />
+    <Stack.Screen
       name="ManageMembers"
       component={ManageMembers}
       options={{ headerShown: false }}
@@ -227,6 +235,7 @@ const AdminTabs = () => {
 const MemberStack = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="MemberTabs" component={MemberNavigator} />
+    <Stack.Screen name="Notifications" component={NotificationsScreen} />
     <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
     <Stack.Screen name="ShareBreakup" component={ShareBreakupScreen} />
     <Stack.Screen name="ProfitBreakup" component={ProfitBreakupScreen} />
@@ -237,6 +246,7 @@ const MemberStack = () => (
 export default function AppNavigator() {
   const { user, loading } = useAuth();
   const { t } = useTranslation();
+  usePushNotifications(user);
   const [maintenance, setMaintenance] = useState({
     enabled: false,
     message: "",

@@ -49,6 +49,7 @@ export default function MemberDashboard({ navigation }) {
   const [totalFund, setTotalFund] = useState(0);
   const [monthlyInterestEarned, setMonthlyInterestEarned] = useState(0);
   const [accountSummaries, setAccountSummaries] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const { updating, checkForUpdates } = useUpdateCheck();
 
   const accountList =
@@ -233,6 +234,26 @@ export default function MemberDashboard({ navigation }) {
     }, [user?.id]),
   );
 
+  useFocusEffect(
+    React.useCallback(() => {
+      let active = true;
+      const loadUnread = async () => {
+        try {
+          const res = await notificationsAPI.getUnreadCount();
+          if (active) setUnreadCount(res.data?.count || 0);
+        } catch (e) {
+          // ignore
+        }
+      };
+      if (user?.id) {
+        loadUnread();
+      }
+      return () => {
+        active = false;
+      };
+    }, [user?.id]),
+  );
+
   const onRefresh = React.useCallback(() => {
     if (!user?.id && !user?._id) {
       setRefreshing(false);
@@ -303,6 +324,19 @@ export default function MemberDashboard({ navigation }) {
         }
       >
         <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.bellButton}
+            onPress={() => navigation.navigate("Notifications")}
+          >
+            <Icon name="bell-outline" size={26} color="#FFFFFF" />
+            {unreadCount > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
           <Text style={styles.headerTitle}>{t("member.dashboard.title")}</Text>
           <Text style={styles.headerSubtitle}>
             {t("member.dashboard.welcome", { name: welcomeName })}
@@ -540,6 +574,30 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "bold",
     color: "#fff",
+  },
+  bellButton: {
+    position: "absolute",
+    top: 20,
+    right: 20,
+    padding: 4,
+    zIndex: 2,
+  },
+  badge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#FF3B30",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "bold",
   },
   headerSubtitle: {
     fontSize: 16,

@@ -46,7 +46,7 @@ export default function MemberSettings({ navigation }) {
         navigation.navigate("ChangePassword");
         break;
       case "notifications":
-        // Handle notifications settings
+        navigation.navigate("Notifications");
         break;
       case "appSettings":
         navigation.navigate("AppSettings");

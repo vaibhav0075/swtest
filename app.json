@@ -42,6 +42,7 @@
     "runtimeVersion": "1.1.0",
     "plugins": [
       "expo-font",
+      "expo-notifications",
       [
         "expo-local-authentication",
         {
