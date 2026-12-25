@@ -5,6 +5,7 @@ import { useTranslation } from "../i18n";
 
 // Import member screens
 import AppSettings from "../screens/AppSettings";
+import LanguageScreen from "../screens/LanguageScreen";
 import AboutScreen from "../screens/member/AboutScreen";
 import ChangePasswordScreen from "../screens/member/ChangePasswordScreen";
 import MemberDashboard from "../screens/member/MemberDashboard";

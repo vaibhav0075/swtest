@@ -30,6 +30,7 @@ import UpdateLoansScreen from "../screens/admin/UpdateLoansScreen";
 import UpdatePage from "../screens/admin/UpdatePage";
 import AppSettings from "../screens/AppSettings";
 import GiveLoanScreen from "../screens/GiveLoanScreen";
+import LanguageScreen from "../screens/LanguageScreen";
 import PaymentHistory from "../screens/member/PaymentHistory";
 import ProfitBreakupScreen from "../screens/member/ProfitBreakupScreen";
 import RepaymentsScreen from "../screens/member/RepaymentsScreen";
