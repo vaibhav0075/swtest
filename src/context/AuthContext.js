@@ -29,6 +29,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const storedUser = await AsyncStorage.getItem('user');
         const storedAccounts = await AsyncStorage.getItem('accounts');
+        const storedPhone = await AsyncStorage.getItem('phone');
         const storedBiometrics = await AsyncStorage.getItem('biometricsEnabled');
         const credentialsStr = await AsyncStorage.getItem('biometricCredentials');
         
@@ -43,6 +44,14 @@ export const AuthProvider = ({ children }) => {
         if (storedAccounts) {
           const parsedAccounts = JSON.parse(storedAccounts);
           setAccounts(parsedAccounts);
+        }
+        if (storedPhone) {
+          setPhone(storedPhone);
+        } else if (credentialsStr) {
+          const savedCredentials = JSON.parse(credentialsStr);
+          if (savedCredentials?.phone) {
+            setPhone(savedCredentials.phone);
+          }
         }
         if (storedBiometrics !== null) {
           setBiometricsEnabled(JSON.parse(storedBiometrics));
@@ -117,9 +126,27 @@ export const AuthProvider = ({ children }) => {
         memberId,
       });
       const { accounts: accList, token, selectedAccount: selAcc } = response.data;
+      const memberIdRank = (value) => {
+        const digits = String(value || '').match(/\d+/);
+        return digits ? parseInt(digits[0], 10) : Number.MAX_SAFE_INTEGER;
+      };
+      const smallestAccount = [...(accList || [])].sort((a, b) => {
+        const diff = memberIdRank(a.memberId) - memberIdRank(b.memberId);
+        if (diff !== 0) return diff;
+        return String(a.memberId).localeCompare(String(b.memberId));
+      })[0];
+
+      // Older servers sign in the first account. Switch to the smallest member ID.
+      if (!memberId && smallestAccount && selAcc && smallestAccount.memberId !== selAcc) {
+        return await loginByPhone(phoneNumber, password, smallestAccount.memberId);
+      }
+
       setAccounts(accList || []);
       setSelectedAccount(selAcc || null);
       setPhone(phoneNumber);
+      if (phoneNumber) {
+        await AsyncStorage.setItem('phone', phoneNumber);
+      }
       if (token && selAcc) {
         // Find the selected account object
         const userData = accList.find(acc => acc.memberId === selAcc);
@@ -152,7 +179,7 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     try {
       setLoading(true);
-      await AsyncStorage.multiRemove(['user', 'token', 'accounts']);
+      await AsyncStorage.multiRemove(['user', 'token', 'accounts', 'phone']);
       setUser(null);
       setAccounts([]);
       setSelectedAccount(null);

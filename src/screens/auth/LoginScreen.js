@@ -3,8 +3,6 @@ import React, { useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    FlatList,
-    Modal,
     StyleSheet,
     Text,
     TextInput,
@@ -25,9 +23,6 @@ export default function LoginScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showAccountModal, setShowAccountModal] = useState(false);
-  const [accountOptions, setAccountOptions] = useState([]);
-  const [selectedAccount, setSelectedAccount] = useState(null);
   const { loginByPhone } = useAuth();
 
   const handleLogin = async () => {
@@ -38,32 +33,12 @@ export default function LoginScreen({ navigation }) {
     try {
       setLoading(true);
       const result = await loginByPhone(phone, password);
-      if (result && result.accounts && result.accounts.length > 1) {
-        setAccountOptions(result.accounts);
-        setShowAccountModal(true);
-      } else if (result && result.accounts && result.accounts.length === 1) {
-        // Only one account, already logged in
+      if (result?.role) {
         navigation.reset({
           index: 0,
-          routes: [{ name: result.accounts[0].role === 'admin' ? 'Main' : 'MemberHome' }],
+          routes: [{ name: result.role === 'admin' ? 'Main' : 'MemberHome' }],
         });
       }
-    } catch (error) {
-      Alert.alert('Error', error.response?.data?.message || 'Invalid credentials');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAccountSelect = async (account) => {
-    setShowAccountModal(false);
-    setLoading(true);
-    try {
-      const userData = await loginByPhone(phone, password, account.memberId);
-      navigation.reset({
-        index: 0,
-        routes: [{ name: userData.role === 'admin' ? 'Main' : 'MemberHome' }],
-      });
     } catch (error) {
       Alert.alert('Error', error.response?.data?.message || 'Invalid credentials');
     } finally {
@@ -127,33 +102,6 @@ export default function LoginScreen({ navigation }) {
           </Text>
         </TouchableOpacity>
       </View>
-      <Modal
-        visible={showAccountModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowAccountModal(false)}
-      >
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <View style={{ backgroundColor: 'white', borderRadius: 10, padding: 20, width: '80%' }}>
-            <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10 }}>Select Account</Text>
-            <FlatList
-              data={accountOptions}
-              keyExtractor={item => item.memberId}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={{ padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee' }}
-                  onPress={() => handleAccountSelect(item)}
-                >
-                  <Text style={{ fontSize: 16 }}>{item.name} ({item.memberId})</Text>
-                </TouchableOpacity>
-              )}
-            />
-            <TouchableOpacity onPress={() => setShowAccountModal(false)} style={{ marginTop: 10 }}>
-              <Text style={{ color: 'red', textAlign: 'center' }}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

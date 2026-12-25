@@ -93,6 +93,10 @@ export const loansAPI = {
   getAll: () => api.get('/loans'),
   getByMember: (memberId) => api.get(`/loans/member/${memberId}`),
   getMyLoans: () => api.get('/loans/my-loans'),
+  getMyAccountLoans: () => api.get('/loans/my-accounts'),
+  getMyLoansWithToken: (token) => axios.get(`${API_URL}/loans/my-loans`, {
+    headers: { Authorization: `Bearer ${token}` },
+  }),
   getTotalOutstanding: () => api.get('/loans/total-outstanding'),
   create: (loanData) => api.post('/loans', loanData),
   addRepayment: (loanId, amount, date) => api.post(`/loans/${loanId}/repayment`, { amount, date }),
@@ -108,6 +112,10 @@ export const installmentsAPI = {
   getAll: () => api.get('/installments'),
   getByMember: (memberId) => api.get(`/installments/member/${memberId}`),
   getMyInstallments: () => api.get('/installments/my-installments'),
+  getMyAccountInstallments: () => api.get('/installments/my-accounts'),
+  getMyInstallmentsWithToken: (token) => axios.get(`${API_URL}/installments/my-installments`, {
+    headers: { Authorization: `Bearer ${token}` },
+  }),
   create: (installmentData) => api.post('/installments', installmentData),
   update: (installmentId, data) => api.patch(`/installments/${installmentId}`, data),
   delete: (installmentId) => api.delete(`/installments/${installmentId}`),
@@ -135,6 +143,7 @@ export const fundAPI = {
     params: { startDate, endDate }
   }),
   getInvestment: (memberId) => api.get(`/fund/investment/${memberId}`),
+  getPortfolio: () => api.get('/fund/portfolio'),
 };
 
 // Earnings API

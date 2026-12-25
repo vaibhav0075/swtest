@@ -8,7 +8,8 @@ export default function MemberEarnings() {
   const [totalInterest, setTotalInterest] = useState(0);
   const [monthlyInterest, setMonthlyInterest] = useState(0);
   const [distributions, setDistributions] = useState([]);
-  const { user } = useAuth();
+  const [accountRows, setAccountRows] = useState([]);
+  const { user, accounts } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -18,41 +19,63 @@ export default function MemberEarnings() {
   const fetchEarningsData = async () => {
     try {
       setLoading(true);
-      // Fetch both interest and share value for consistency
-      const [interestRes, shareValueRes] = await Promise.all([
-        fundAPI.getInterest(user.id),
-        fundAPI.getShareValue()
-      ]);
-      // Use interestEarned from user data
-      setTotalInterest(user.interestEarned || 0);
-      setDistributions(interestRes.data.distributions || []);
-
-      // Calculate monthly interest from distributions
       const now = new Date();
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
       const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      
-      // Filter distributions for current month
-      const monthlyDistributions = interestRes.data.distributions.filter(dist => {
-        const distDate = new Date(dist.date);
-        return distDate >= firstDay && distDate <= lastDay;
-      });
 
-      // Calculate total monthly interest
-      const monthlyTotal = monthlyDistributions.reduce((sum, dist) => {
-        // Only include interest and deduction types
-        if (dist.type === 'interest' || dist.type === 'deduction') {
-          return sum + (dist.perMemberAmount || 0);
-        }
-        return sum;
-      }, 0);
+      let rows = [];
+      try {
+        const portfolioRes = await fundAPI.getPortfolio();
+        rows = portfolioRes.data?.accounts || [];
+      } catch (portfolioError) {
+        const list = (accounts && accounts.length > 0) ? accounts : [user];
+        rows = list.filter(Boolean).map((account) => ({
+          id: account.id || account._id,
+          memberId: account.memberId,
+          name: account.name,
+          interestEarned: account.interestEarned || 0,
+          monthlyInterest: 0,
+        }));
+      }
 
-      setMonthlyInterest(monthlyTotal);
+      const detailedRows = await Promise.all(rows.map(async (account) => {
+        const interestRes = await fundAPI.getInterest(account.id);
+        const history = interestRes.data?.distributions || [];
+        const monthly = history.reduce((sum, dist) => {
+          const distDate = new Date(dist.date);
+          if (distDate < firstDay || distDate > lastDay) {
+            return sum;
+          }
+          if (dist.type === 'interest' || dist.type === 'deduction' || !dist.type) {
+            return sum + (dist.perMemberAmount || 0);
+          }
+          return sum;
+        }, 0);
+        return {
+          ...account,
+          monthlyInterest: account.monthlyInterest || monthly,
+          distributions: history.map((dist) => ({
+            ...dist,
+            accountName: account.name,
+            accountCode: account.memberId,
+          })),
+        };
+      }));
+
+      const combinedHistory = detailedRows
+        .flatMap((account) => account.distributions)
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      setAccountRows(detailedRows);
+      setTotalInterest(detailedRows.reduce((sum, account) => sum + (account.interestEarned || 0), 0));
+      setMonthlyInterest(detailedRows.reduce((sum, account) => sum + (account.monthlyInterest || 0), 0));
+      setDistributions(combinedHistory);
     } catch (error) {
       console.error('Error fetching earnings data:', error);
       setTotalInterest(0);
       setMonthlyInterest(0);
       setDistributions([]);
+      setAccountRows([]);
     } finally {
       setLoading(false);
     }
@@ -63,6 +86,26 @@ export default function MemberEarnings() {
     await fetchEarningsData();
     setRefreshing(false);
   }, [fetchEarningsData]);
+
+  const monthlyGroups = Object.values(
+    distributions.reduce((groups, dist) => {
+      const date = new Date(dist.date);
+      if (Number.isNaN(date.getTime())) {
+        return groups;
+      }
+      const key = `${date.getFullYear()}-${date.getMonth()}`;
+      if (!groups[key]) {
+        groups[key] = {
+          key,
+          label: date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+          sortDate: new Date(date.getFullYear(), date.getMonth(), 1),
+          amount: 0,
+        };
+      }
+      groups[key].amount += dist.perMemberAmount || 0;
+      return groups;
+    }, {})
+  ).sort((a, b) => b.sortDate - a.sortDate);
 
   if (loading) {
     return (
@@ -83,7 +126,9 @@ export default function MemberEarnings() {
       }
     >
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Your Earnings</Text>
+        <Text style={styles.headerTitle}>
+          {accountRows.length > 1 ? 'Your Earnings (all accounts)' : 'Your Earnings'}
+        </Text>
       </View>
 
       {/* Summary Section */}
@@ -98,27 +143,34 @@ export default function MemberEarnings() {
             <Text style={styles.summaryValue}>₹{monthlyInterest.toFixed(2)}</Text>
           </View>
         </View>
+        {accountRows.length > 1 && (
+          <View style={styles.breakupList}>
+            {accountRows.map((account) => (
+              <View key={account.memberId || account.id} style={styles.breakupRow}>
+                <Text style={styles.breakupName}>{account.name} ({account.memberId})</Text>
+                <Text style={styles.breakupValue}>₹{(account.interestEarned || 0).toFixed(2)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </View>
 
-      {/* Distribution History */}
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Distribution History</Text>
-        {distributions.length === 0 ? (
-          <Text style={styles.noData}>No distributions yet</Text>
+        <Text style={styles.sectionTitle}>Monthly Earnings</Text>
+        {monthlyGroups.length === 0 ? (
+          <Text style={styles.noData}>No earnings yet</Text>
         ) : (
-          distributions.map((dist, index) => (
-            <View key={index} style={styles.distributionItem}>
+          monthlyGroups.map((month) => (
+            <View key={month.key} style={styles.distributionItem}>
               <View style={styles.distributionHeader}>
-                <Text style={styles.distributionDate}>
-                  {new Date(dist.date).toLocaleDateString()}
-                </Text>
-                <Text style={styles.distributionAmount}>
-                  ₹{dist.perMemberAmount.toFixed(2)}
-                </Text>
+                <Text style={styles.distributionDate}>{month.label}</Text>
+                <Text style={styles.distributionAmount}>₹{month.amount.toFixed(2)}</Text>
               </View>
-              <Text style={styles.distributionDetail}>
-                From total distribution of ₹{dist.totalAmount.toFixed(2)}
-              </Text>
+              {accountRows.length > 1 && (
+                <Text style={styles.distributionDetail}>
+                  Combined across {accountRows.length} accounts
+                </Text>
+              )}
             </View>
           ))
         )}
@@ -178,6 +230,27 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: '#007AFF',
+  },
+  breakupList: {
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+  },
+  breakupRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  breakupName: {
+    flex: 1,
+    fontSize: 14,
+    color: '#555',
+    paddingRight: 8,
+  },
+  breakupValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
   },
   sectionTitle: {
     fontSize: 18,

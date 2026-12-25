@@ -1,33 +1,60 @@
+import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useAuth } from '../../context/AuthContext';
 import { loansAPI } from '../../services/api';
 
+const INSTALLMENT_PER_ACCOUNT = 1000;
+
+const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`;
+
 export default function MemberLoans() {
   const [loading, setLoading] = useState(true);
-  const [activeLoans, setActiveLoans] = useState([]);
-  const [pastLoans, setPastLoans] = useState([]);
-  const { user } = useAuth();
+  const [loans, setLoans] = useState([]);
+  const [accountCount, setAccountCount] = useState(1);
+  const navigation = useNavigation();
+  const { user, accounts } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchLoans();
-  }, []);
+  const knownAccountCount = accounts?.length > 0 ? accounts.length : 1;
 
-  const fetchLoans = async () => {
+  const fetchLoans = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await loansAPI.getMyLoans();
-      setActiveLoans(res.data.filter(loan => loan.status === 'active'));
-      setPastLoans(res.data.filter(loan => loan.status === 'closed'));
+      let nextLoans = [];
+      let nextAccountCount = knownAccountCount;
+
+      try {
+        const res = await loansAPI.getMyAccountLoans();
+        nextLoans = res.data?.loans || [];
+        nextAccountCount = Math.max(res.data?.accountCount || 1, knownAccountCount);
+      } catch (accountError) {
+        if (accountError.response?.status && accountError.response.status !== 404) {
+          throw accountError;
+        }
+        const res = await loansAPI.getMyLoans();
+        nextLoans = res.data || [];
+      }
+
+      setLoans(nextLoans);
+      setAccountCount(nextAccountCount);
     } catch (error) {
       console.error('Error fetching loans:', error);
-      setActiveLoans([]);
-      setPastLoans([]);
+      setLoans([]);
+      setAccountCount(knownAccountCount);
     } finally {
       setLoading(false);
     }
-  };
+  }, [knownAccountCount]);
+
+  useEffect(() => {
+    if (user?.id || user?._id) {
+      fetchLoans();
+    } else {
+      setLoading(false);
+    }
+  }, [user?.id, user?._id, fetchLoans]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -35,90 +62,24 @@ export default function MemberLoans() {
     setRefreshing(false);
   }, [fetchLoans]);
 
-  const calculateInterest = (loan) => {
-    // Calculate 1% interest on the outstanding amount
-    return loan.outstanding * 0.01;
-  };
+  const totalLoanAmount = loans.reduce((sum, loan) => sum + (loan.amount || 0), 0);
+  const pendingAmount = loans
+    .filter((loan) => loan.status !== 'closed')
+    .reduce((sum, loan) => sum + (loan.outstanding || 0), 0);
+  const installmentDue = INSTALLMENT_PER_ACCOUNT * accountCount;
+  const loanInterestDue = pendingAmount * 0.01;
+  const minimumDue = installmentDue + loanInterestDue;
 
-  const calculateTotalInterestPaid = (loan) => {
-    // Calculate total interest paid from all repayments
-    return loan.repayments.reduce((total, repayment) => {
-      const interestAmount = repayment.amount * 0.01; // 1% of repayment amount
-      return total + interestAmount;
-    }, 0);
-  };
+  const sortedLoans = [...loans].sort((a, b) => new Date(b.date) - new Date(a.date));
+  const repayments = loans
+    .flatMap((loan) => loan.repayments || [])
+    .map((repayment) => ({
+      date: repayment.date,
+      amount: repayment.amount,
+    }))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
 
-  const calculateNextPayment = (loan) => {
-    const lastPayment = loan.repayments[loan.repayments.length - 1];
-    const lastPaymentDate = lastPayment ? new Date(lastPayment.date) : new Date(loan.date);
-    const nextPaymentDate = new Date(lastPaymentDate);
-    nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 1);
-    return nextPaymentDate;
-  };
-
-  const renderLoanCard = (loan) => (
-    <View key={loan._id} style={styles.section}>
-      <View style={styles.loanHeader}>
-        <Text style={styles.loanAmount}>₹{loan.amount}</Text>
-        <Text style={styles.loanDate}>
-          Taken on {new Date(loan.date).toLocaleDateString()}
-        </Text>
-      </View>
-
-      <View style={styles.loanDetails}>
-        <View style={styles.detailRow}>
-          <Text style={styles.label}>Outstanding Amount</Text>
-          <Text style={styles.value}>₹{loan.outstanding}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.label}>Total Interest Paid</Text>
-          <Text style={styles.value}>₹{calculateTotalInterestPaid(loan).toFixed(2)}</Text>
-        </View>
-        {loan.status === 'active' && (
-          <>
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Monthly Interest</Text>
-              <Text style={styles.value}>₹{calculateInterest(loan)}</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <Text style={styles.label}>Next Payment Due</Text>
-              <Text style={styles.value}>
-                {calculateNextPayment(loan).toLocaleDateString()}
-              </Text>
-            </View>
-          </>
-        )}
-      </View>
-
-      {/* Repayment History */}
-      <View style={styles.repaymentHistory}>
-        <Text style={styles.historyTitle}>Recent Payments</Text>
-        {loan.repayments.length === 0 ? (
-          <Text style={styles.noPayments}>No payments made yet</Text>
-        ) : (
-          loan.repayments.slice(-3).map((repayment, index) => {
-            const interestAmount = repayment.amount * 0.01; // 1% of repayment amount
-            const totalAmount = repayment.amount + interestAmount;
-            return (
-              <View key={index} style={styles.repaymentItem}>
-                <View>
-                  <Text style={styles.repaymentDate}>
-                    {new Date(repayment.date).toLocaleDateString()}
-                  </Text>
-                  <Text style={styles.repaymentBreakdown}>
-                    Principal: ₹{repayment.amount} | Interest: ₹{interestAmount.toFixed(2)}
-                  </Text>
-                </View>
-                <Text style={styles.repaymentAmount}>Total: ₹{totalAmount.toFixed(2)}</Text>
-              </View>
-            );
-          })
-        )}
-      </View>
-    </View>
-  );
-
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
@@ -130,39 +91,88 @@ export default function MemberLoans() {
     <ScrollView
       style={styles.container}
       refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-        />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#007AFF']} />
       }
     >
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Your Loans</Text>
+        <Text style={styles.headerSubtitle}>
+          {accountCount > 1
+            ? `Combined across ${accountCount} accounts`
+            : 'This account'}
+        </Text>
       </View>
 
-      {/* Active Loans Section */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Active Loans</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Total Loans</Text>
+        <Text style={styles.mainValue}>{formatMoney(totalLoanAmount)}</Text>
+        <Text style={styles.sectionNote}>
+          {loans.length === 1 ? '1 loan' : `${loans.length} loans`} across your accounts
+        </Text>
       </View>
-      {activeLoans.length === 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.noData}>No active loans</Text>
-        </View>
-      ) : (
-        activeLoans.map(renderLoanCard)
-      )}
 
-      {/* Past Loans Section */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Past Loans</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Pending Amount</Text>
+        <Text style={styles.mainValue}>{formatMoney(pendingAmount)}</Text>
+        <Text style={styles.sectionNote}>Outstanding principal still to be repaid</Text>
       </View>
-      {pastLoans.length === 0 ? (
-        <View style={styles.section}>
-          <Text style={styles.noData}>No past loans</Text>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Loan Breakup</Text>
+          <TouchableOpacity
+            style={styles.viewButton}
+            onPress={() => navigation.navigate('Repayments', { repayments })}
+          >
+            <Text style={styles.viewButtonText}>View repayments</Text>
+            <Icon name="chevron-right" size={20} color="#007AFF" />
+          </TouchableOpacity>
         </View>
-      ) : (
-        pastLoans.map(renderLoanCard)
-      )}
+        {sortedLoans.length === 0 ? (
+          <Text style={styles.noData}>No loans on your accounts</Text>
+        ) : (
+          sortedLoans.map((loan) => {
+            const member = loan.memberId;
+            const accountLabel = member?.memberId
+              ? `${member.name || 'Account'} (${member.memberId})`
+              : user?.memberId
+                ? `${user.name || 'Account'} (${user.memberId})`
+                : null;
+
+            return (
+              <View key={loan._id} style={styles.loanRow}>
+                <View style={styles.loanRowText}>
+                  <Text style={styles.loanDate}>
+                    {loan.date ? new Date(loan.date).toLocaleDateString() : 'Date unavailable'}
+                  </Text>
+                  {accountLabel ? <Text style={styles.accountLabel}>{accountLabel}</Text> : null}
+                  <Text style={styles.pendingLabel}>
+                    Pending {formatMoney(loan.status === 'closed' ? 0 : loan.outstanding)}
+                    {loan.status === 'closed' ? ' · Closed' : ''}
+                  </Text>
+                </View>
+                <Text style={styles.loanAmount}>{formatMoney(loan.amount)}</Text>
+              </View>
+            );
+          })
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Minimum Due</Text>
+        <Text style={[styles.mainValue, styles.dueValue]}>{formatMoney(minimumDue)}</Text>
+        <Text style={styles.formulaText}>
+          {formatMoney(INSTALLMENT_PER_ACCOUNT)} × {accountCount} {accountCount === 1 ? 'account' : 'accounts'} + 1% of {formatMoney(pendingAmount)}
+        </Text>
+        <View style={styles.breakdownRow}>
+          <Text style={styles.breakdownLabel}>Installment</Text>
+          <Text style={styles.breakdownValue}>{formatMoney(installmentDue)}</Text>
+        </View>
+        <View style={styles.breakdownRow}>
+          <Text style={styles.breakdownLabel}>Loan interest (1%)</Text>
+          <Text style={styles.breakdownValue}>{formatMoney(loanInterestDue)}</Text>
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -180,113 +190,133 @@ const styles = StyleSheet.create({
   header: {
     padding: 20,
     backgroundColor: '#007AFF',
+    borderBottomLeftRadius: 15,
+    borderBottomRightRadius: 15,
+    alignItems: 'center',
+    marginBottom: 15,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: 'white',
+    color: '#fff',
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 6,
+  },
+  section: {
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    marginHorizontal: 15,
+    marginBottom: 15,
+    padding: 15,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.41,
   },
   sectionHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
+    flex: 1,
+    marginRight: 8,
   },
-  section: {
-    backgroundColor: 'white',
-    margin: 10,
-    padding: 15,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+  viewButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 5,
+    backgroundColor: '#e6f2ff',
   },
-  loanHeader: {
-    marginBottom: 15,
+  viewButtonText: {
+    color: '#007AFF',
+    marginRight: 2,
+    fontWeight: '600',
+    fontSize: 13,
   },
-  loanAmount: {
+  sectionNote: {
+    fontSize: 13,
+    color: '#888',
+    textAlign: 'center',
+  },
+  mainValue: {
     fontSize: 28,
     fontWeight: 'bold',
+    color: '#007AFF',
+    textAlign: 'center',
+    marginVertical: 16,
+  },
+  dueValue: {
+    color: '#dc3545',
+  },
+  formulaText: {
+    fontSize: 13,
+    color: '#555',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+  },
+  breakdownLabel: {
+    fontSize: 15,
+    color: '#555',
+  },
+  breakdownValue: {
+    fontSize: 15,
+    fontWeight: '600',
     color: '#333',
   },
-  loanDate: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 5,
-  },
-  loanDetails: {
-    backgroundColor: '#f8f8f8',
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 15,
-  },
-  detailRow: {
+  loanRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
   },
-  label: {
-    fontSize: 16,
-    color: '#666',
+  loanRowText: {
+    flex: 1,
+    paddingRight: 12,
   },
-  value: {
-    fontSize: 16,
-    fontWeight: '500',
+  loanDate: {
+    fontSize: 15,
+    fontWeight: '600',
     color: '#333',
   },
-  repaymentHistory: {
-    borderTopWidth: 1,
-    borderTopColor: '#eee',
-    paddingTop: 15,
-  },
-  historyTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 10,
-  },
-  repaymentItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingVertical: 8,
-  },
-  repaymentDate: {
-    fontSize: 14,
+  accountLabel: {
+    fontSize: 13,
     color: '#666',
+    marginTop: 2,
   },
-  repaymentBreakdown: {
+  pendingLabel: {
     fontSize: 12,
     color: '#888',
     marginTop: 2,
   },
-  repaymentAmount: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#34C759',
+  loanAmount: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#007AFF',
   },
   noData: {
-    fontSize: 16,
-    color: '#999',
     fontStyle: 'italic',
+    color: '#888',
     textAlign: 'center',
-    padding: 20,
+    paddingVertical: 16,
   },
-  noPayments: {
-    fontSize: 14,
-    color: '#999',
-    fontStyle: 'italic',
-    textAlign: 'center',
-    padding: 10,
-  },
-}); 
+});

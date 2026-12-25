@@ -82,6 +82,27 @@ router.get('/member/:memberId', authenticate, isAdmin, async (req, res) => {
   }
 });
 
+// Installments for every account on the logged-in member's phone
+router.get('/my-accounts', authenticate, async (req, res) => {
+  try {
+    const me = await User.findById(req.user.userId).select('phone');
+    if (!me) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
+
+    const siblings = await User.find({ phone: me.phone, role: 'member' }).select('_id');
+    const memberIds = siblings.length > 0 ? siblings.map((member) => member._id) : [me._id];
+    const installments = await Installment.find({ memberId: { $in: memberIds } })
+      .populate('memberId', 'name memberId')
+      .sort({ date: -1 });
+
+    res.json(installments);
+  } catch (error) {
+    console.error('My accounts installments error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get member's own installments
 router.get('/my-installments', authenticate, async (req, res) => {
   try {

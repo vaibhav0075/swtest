@@ -70,6 +70,16 @@ router.post('/login-by-phone', async (req, res) => {
       return res.status(401).json({ message: 'No accounts found for this phone number' });
     }
     
+    const memberIdRank = (value) => {
+      const digits = String(value || '').match(/\d+/);
+      return digits ? parseInt(digits[0], 10) : Number.MAX_SAFE_INTEGER;
+    };
+    const bySmallestMemberId = (a, b) => {
+      const diff = memberIdRank(a.memberId) - memberIdRank(b.memberId);
+      if (diff !== 0) return diff;
+      return String(a.memberId).localeCompare(String(b.memberId));
+    };
+
     // If memberId is provided, use that account for password check
     let selectedUser = null;
     if (memberId) {
@@ -80,8 +90,8 @@ router.post('/login-by-phone', async (req, res) => {
       
       // For account switching, skip password verification since user already proved ownership
     } else {
-      // Always select the first account (default behavior)
-      selectedUser = users[0];
+      // Sign in the account with the smallest member ID
+      selectedUser = [...users].sort(bySmallestMemberId)[0];
     }
     
     // If selectedUser, check password (only for initial login, not account switching)
@@ -89,9 +99,16 @@ router.post('/login-by-phone', async (req, res) => {
     if (selectedUser) {
       let isMatch = true;
       
-      // Only verify password if no memberId provided (initial login)
+      // Only verify password if no memberId provided (initial login).
+      // Accept the password if it matches any account on this phone.
       if (!memberId) {
-        isMatch = await selectedUser.comparePassword(password);
+        isMatch = false;
+        for (const candidate of users) {
+          if (await candidate.comparePassword(password)) {
+            isMatch = true;
+            break;
+          }
+        }
       }
       
       if (!isMatch) {

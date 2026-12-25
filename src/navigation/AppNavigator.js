@@ -31,6 +31,9 @@ import UpdatePage from '../screens/admin/UpdatePage';
 import AppSettings from '../screens/AppSettings';
 import GiveLoanScreen from '../screens/GiveLoanScreen';
 import PaymentHistory from '../screens/member/PaymentHistory';
+import RepaymentsScreen from '../screens/member/RepaymentsScreen';
+import ProfitBreakupScreen from '../screens/member/ProfitBreakupScreen';
+import ShareBreakupScreen from '../screens/member/ShareBreakupScreen';
 import MembersScreen from '../screens/MembersScreen';
 import RecordInstallmentScreen from '../screens/RecordInstallmentScreen';
 import { maintenanceAPI } from '../services/api';
@@ -161,6 +164,9 @@ const MemberStack = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="MemberTabs" component={MemberNavigator} />
     <Stack.Screen name="PaymentHistory" component={PaymentHistory} />
+    <Stack.Screen name="ShareBreakup" component={ShareBreakupScreen} />
+    <Stack.Screen name="ProfitBreakup" component={ProfitBreakupScreen} />
+    <Stack.Screen name="Repayments" component={RepaymentsScreen} />
   </Stack.Navigator>
 );
 

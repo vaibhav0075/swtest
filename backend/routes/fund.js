@@ -3,6 +3,7 @@ const router = express.Router();
 const Fund = require('../models/Fund');
 const User = require('../models/User');
 const EarningsDistribution = require('../models/EarningsDistribution');
+const Installment = require('../models/Installment');
 const authenticate = require('../middleware/authenticate');
 const mongoose = require('mongoose');
 
@@ -153,6 +154,92 @@ router.get('/total-interest-by-range', authenticate, async (req, res) => {
     res.json({ totalInterest, distributions: allDistributions }); // Include distributions in response
   } catch (error) {
     console.error('Total interest by range error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Combined balances for every account on the logged-in member's phone
+router.get('/portfolio', authenticate, async (req, res) => {
+  try {
+    const me = await User.findById(req.user.userId).select('-password');
+    if (!me) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
+
+    const siblings = await User.find({ phone: me.phone, role: 'member' }).select('-password');
+    const members = siblings.length > 0 ? siblings : [me];
+
+    const totalMembers = await User.countDocuments({ role: 'member' });
+    const allExpenses = await EarningsDistribution.find({ type: 'expense' });
+    const totalExpenses = allExpenses.reduce((sum, exp) => sum + (exp.totalAmount || 0), 0);
+    const expensesPerMember = totalMembers > 0 ? totalExpenses / totalMembers : 0;
+
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    const accounts = await Promise.all(members.map(async (member) => {
+      const monthlyDistributions = await EarningsDistribution.find({
+        memberIds: member._id,
+        type: { $in: ['interest', 'deduction'] },
+        date: { $gte: firstDay, $lte: lastDay },
+      });
+      const monthlyInterest = monthlyDistributions.reduce(
+        (sum, dist) => sum + (dist.perMemberAmount || 0),
+        0
+      );
+      const investmentBalance = member.investmentBalance || 0;
+      const interestEarned = member.interestEarned || 0;
+      const shareValue = investmentBalance + interestEarned - expensesPerMember;
+
+      return {
+        id: member._id,
+        memberId: member.memberId,
+        name: member.name,
+        investmentBalance,
+        interestEarned,
+        expensesShare: expensesPerMember,
+        shareValue,
+        monthlyInterest,
+      };
+    }));
+
+    const totals = accounts.reduce((sum, account) => ({
+      investmentBalance: sum.investmentBalance + account.investmentBalance,
+      interestEarned: sum.interestEarned + account.interestEarned,
+      shareValue: sum.shareValue + account.shareValue,
+      monthlyInterest: sum.monthlyInterest + account.monthlyInterest,
+      expensesShare: sum.expensesShare + account.expensesShare,
+    }), {
+      investmentBalance: 0,
+      interestEarned: 0,
+      shareValue: 0,
+      monthlyInterest: 0,
+      expensesShare: 0,
+    });
+
+    const installments = await Installment.find({
+      memberId: { $in: members.map((member) => member._id) },
+    })
+      .populate('memberId', 'name memberId')
+      .sort({ date: -1 })
+      .limit(8);
+
+    res.json({
+      accountCount: accounts.length,
+      expensesPerMember,
+      totals,
+      accounts,
+      recentInstallments: installments.map((installment) => ({
+        _id: installment._id,
+        date: installment.date,
+        amount: installment.amount,
+        memberName: installment.memberId?.name || '',
+        memberCode: installment.memberId?.memberId || '',
+      })),
+    });
+  } catch (error) {
+    console.error('Portfolio error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });

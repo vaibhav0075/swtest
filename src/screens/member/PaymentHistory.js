@@ -1,83 +1,159 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    RefreshControl,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
-import { installmentsAPI, loansAPI } from '../../services/api';
+import { authAPI, installmentsAPI, loansAPI } from '../../services/api';
+
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'Installment', label: 'Installment' },
+  { id: 'Interest', label: 'Interest' },
+  { id: 'Repayment', label: 'Repayment' },
+];
+
+const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`;
+
+const accountLabelFor = (member, fallback) => {
+  if (member?.memberId) {
+    return `${member.name || 'Account'} (${member.memberId})`;
+  }
+  if (fallback?.memberId) {
+    return `${fallback.name || 'Account'} (${fallback.memberId})`;
+  }
+  return '';
+};
+
+const isThisMonth = (date) => {
+  if (!date || Number.isNaN(date.getTime())) {
+    return false;
+  }
+  const now = new Date();
+  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+};
 
 export default function PaymentHistory() {
-  const { user } = useAuth();
+  const { user, accounts, phone } = useAuth();
   const [loading, setLoading] = useState(true);
   const [payments, setPayments] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState('all');
 
-  const fetchPayments = async () => {
+  const accountList = accounts?.length > 0 ? accounts : (user ? [user] : []);
+
+  const fetchPayments = useCallback(async () => {
     try {
-      if (!user?._id) {
-        console.log('No user ID available');
+      const userId = user?.id || user?._id;
+      if (!userId) {
+        setPayments([]);
         return;
       }
+      const accountsToLoad = accounts?.length > 0 ? accounts : (user ? [user] : []);
 
-      // Debug: Check token
-      const token = await AsyncStorage.getItem('token');
-      console.log('Token available:', !!token);
+      let installments = [];
+      let loans = [];
 
-      const [installmentsRes, loansRes] = await Promise.all([
-        installmentsAPI.getMyInstallments(),
-        loansAPI.getMyLoans()
-      ]);
+      try {
+        const [installmentsRes, loansRes] = await Promise.all([
+          installmentsAPI.getMyAccountInstallments(),
+          loansAPI.getMyAccountLoans(),
+        ]);
+        installments = installmentsRes.data || [];
+        loans = loansRes.data?.loans || [];
+      } catch (combinedError) {
+        const missingRoute = !combinedError.response?.status || combinedError.response.status === 404;
+        if (!missingRoute) {
+          throw combinedError;
+        }
 
-      // Debug: Log the loan data structure
-      console.log('Loans data:', JSON.stringify(loansRes.data, null, 2));
+        if (phone && accountsToLoad.length > 0) {
+          const perAccount = await Promise.all(accountsToLoad.map(async (account) => {
+            try {
+              const loginRes = await authAPI.loginByPhone({
+                phone,
+                memberId: account.memberId,
+              });
+              const token = loginRes.data?.token;
+              if (!token) {
+                return { installments: [], loans: [] };
+              }
+              const [installmentsRes, loansRes] = await Promise.all([
+                installmentsAPI.getMyInstallmentsWithToken(token),
+                loansAPI.getMyLoansWithToken(token),
+              ]);
+              return {
+                installments: (installmentsRes.data || []).map((item) => ({
+                  ...item,
+                  accountFallback: account,
+                })),
+                loans: (loansRes.data || []).map((loan) => ({
+                  ...loan,
+                  accountFallback: account,
+                })),
+              };
+            } catch (accountError) {
+              console.error('Error loading account payments:', account.memberId, accountError);
+              return { installments: [], loans: [] };
+            }
+          }));
+          installments = perAccount.flatMap((entry) => entry.installments);
+          loans = perAccount.flatMap((entry) => entry.loans);
+        } else {
+          const [installmentsRes, loansRes] = await Promise.all([
+            installmentsAPI.getMyInstallments(),
+            loansAPI.getMyLoans(),
+          ]);
+          installments = installmentsRes.data || [];
+          loans = loansRes.data || [];
+        }
+      }
 
-      // Combine and sort all outgoing payments
-      const allPayments = [
-        ...(installmentsRes.data || []).map(payment => ({
-          ...payment,
+      const rows = [
+        ...installments.map((payment) => ({
+          id: `installment-${payment._id}`,
+          amount: payment.amount,
           type: 'Installment',
-          date: new Date(payment.date)
+          date: new Date(payment.date),
+          accountLabel: accountLabelFor(payment.memberId, payment.accountFallback),
         })),
-        ...(loansRes.data || []).flatMap(loan => {
+        ...loans.flatMap((loan) => {
+          const accountLabel = accountLabelFor(loan.memberId, loan.accountFallback);
           return [
-            ...(loan.repayments || []).map(repayment => {
-              // Calculate interest as 1% of the outstanding amount before repayment
-              const interestAmount = loan.outstanding * 0.01;
-              
-              return [
-                {
-                  ...repayment,
-                  type: 'Loan Repayment',
-                  date: new Date(repayment.date)
-                },
-                {
-                  _id: `${repayment._id}-interest`,
-                  amount: interestAmount,
-                  type: 'Loan Interest',
-                  date: new Date(repayment.date)
-                }
-              ];
-            }).flat()
+            ...(loan.repayments || []).map((repayment) => ({
+              id: `repayment-${repayment._id}`,
+              amount: repayment.amount,
+              type: 'Repayment',
+              date: new Date(repayment.date),
+              accountLabel,
+            })),
+            ...(loan.interestPayments || []).map((payment) => ({
+              id: `interest-${payment._id}`,
+              amount: payment.amount,
+              type: 'Interest',
+              date: new Date(payment.date),
+              accountLabel,
+            })),
           ];
-        })
+        }),
       ].sort((a, b) => b.date - a.date);
 
-      console.log('Final payments array:', JSON.stringify(allPayments, null, 2));
-      setPayments(allPayments);
+      const seen = new Set();
+      setPayments(rows.filter((row) => {
+        if (seen.has(row.id)) {
+          return false;
+        }
+        seen.add(row.id);
+        return true;
+      }));
     } catch (error) {
       console.error('Error fetching payments:', error);
-      console.error('Error details:', {
-        message: error.message,
-        response: error.response?.data,
-        status: error.response?.status,
-        headers: error.response?.headers
-      });
       Alert.alert(
         'Error',
         'Failed to load payment history. Please try logging out and logging back in.'
@@ -85,7 +161,11 @@ export default function PaymentHistory() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, accounts, phone]);
+
+  useEffect(() => {
+    fetchPayments();
+  }, [fetchPayments]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -93,23 +173,17 @@ export default function PaymentHistory() {
     setRefreshing(false);
   }, [fetchPayments]);
 
-  useEffect(() => {
-    fetchPayments();
-  }, [user]);
+  const visiblePayments = filter === 'all'
+    ? payments
+    : payments.filter((payment) => payment.type === filter);
 
-  const renderPaymentItem = ({ item }) => (
-    <View style={styles.paymentItem}>
-      <View>
-        <Text style={styles.paymentDate}>
-          {item.date.toLocaleDateString()}
-        </Text>
-        <Text style={styles.paymentType}>{item.type}</Text>
-      </View>
-      <Text style={styles.paymentAmount}>₹{item.amount}</Text>
-    </View>
-  );
+  const paidThisMonth = visiblePayments
+    .filter((payment) => isThisMonth(payment.date))
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
-  if (loading) {
+  const filterLabel = FILTERS.find((item) => item.id === filter)?.label || 'All';
+
+  if (loading && !refreshing) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#007AFF" />
@@ -119,28 +193,64 @@ export default function PaymentHistory() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#007AFF']} />
+      }
+    >
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Payment History</Text>
+        <Text style={styles.headerSubtitle}>
+          {accountList.length > 1
+            ? `All ${accountList.length} accounts`
+            : 'This account'}
+        </Text>
       </View>
 
-      {payments.length === 0 ? (
-        <Text style={styles.noData}>No payment history available</Text>
+      <View style={styles.summaryCard}>
+        <Text style={styles.summaryLabel}>
+          {filter === 'all' ? 'Total paid this month' : `${filterLabel} paid this month`}
+        </Text>
+        <Text style={styles.summaryValue}>{formatMoney(paidThisMonth)}</Text>
+        <Text style={styles.summaryNote}>Includes every account</Text>
+      </View>
+
+      <View style={styles.filterRow}>
+        {FILTERS.map((item) => {
+          const selected = filter === item.id;
+          return (
+            <TouchableOpacity
+              key={item.id}
+              style={[styles.filterChip, selected && styles.filterChipSelected]}
+              onPress={() => setFilter(item.id)}
+            >
+              <Text style={[styles.filterText, selected && styles.filterTextSelected]}>
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {visiblePayments.length === 0 ? (
+        <Text style={styles.noData}>No {filter === 'all' ? 'payments' : filterLabel.toLowerCase()} yet</Text>
       ) : (
-        <FlatList
-          data={payments}
-          renderItem={renderPaymentItem}
-          keyExtractor={(item, index) => `${item.type}-${item.date}-${index}`}
-          contentContainerStyle={styles.listContainer}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-            />
-          }
-        />
+        visiblePayments.map((item) => (
+          <View key={item.id} style={styles.paymentItem}>
+            <View style={styles.paymentText}>
+              <Text style={styles.paymentDate}>
+                {Number.isNaN(item.date?.getTime()) ? 'Date unavailable' : item.date.toLocaleDateString()}
+              </Text>
+              <Text style={styles.paymentType}>
+                {item.accountLabel ? `${item.type} · ${item.accountLabel}` : item.type}
+              </Text>
+            </View>
+            <Text style={styles.paymentAmount}>{formatMoney(item.amount)}</Text>
+          </View>
+        ))
       )}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -170,8 +280,57 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: 'white',
   },
-  listContainer: {
-    padding: 15,
+  headerSubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.9)',
+  },
+  summaryCard: {
+    backgroundColor: 'white',
+    margin: 15,
+    marginBottom: 8,
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  summaryLabel: {
+    fontSize: 14,
+    color: '#666',
+  },
+  summaryValue: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#007AFF',
+    marginVertical: 8,
+  },
+  summaryNote: {
+    fontSize: 12,
+    color: '#888',
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 15,
+    marginBottom: 8,
+  },
+  filterChip: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  filterChipSelected: {
+    backgroundColor: '#007AFF',
+  },
+  filterText: {
+    color: '#333',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  filterTextSelected: {
+    color: 'white',
   },
   paymentItem: {
     flexDirection: 'row',
@@ -180,15 +339,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     padding: 15,
     borderRadius: 10,
+    marginHorizontal: 15,
     marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
+  },
+  paymentText: {
+    flex: 1,
+    paddingRight: 12,
   },
   paymentDate: {
     fontSize: 16,
@@ -202,7 +358,7 @@ const styles = StyleSheet.create({
   },
   paymentAmount: {
     fontSize: 16,
-    fontWeight: '500',
+    fontWeight: '600',
     color: '#007AFF',
   },
   noData: {
@@ -211,4 +367,4 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     padding: 20,
   },
-}); 
+});

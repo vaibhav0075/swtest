@@ -46,6 +46,31 @@ router.get('/member/:memberId', authenticate, isAdmin, async (req, res) => {
   }
 });
 
+// Loans for every account on the logged-in member's phone
+router.get('/my-accounts', authenticate, async (req, res) => {
+  try {
+    const me = await User.findById(req.user.userId).select('phone');
+    if (!me) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
+
+    const siblings = await User.find({ phone: me.phone, role: 'member' }).select('_id');
+    const memberIds = siblings.length > 0 ? siblings.map((member) => member._id) : [me._id];
+    const loans = await Loan.find({ memberId: { $in: memberIds } })
+      .populate('memberId', 'name memberId')
+      .populate('approvedBy', 'name');
+
+    const outstanding = loans
+      .filter((loan) => loan.status === 'active')
+      .reduce((sum, loan) => sum + (loan.outstanding || 0), 0);
+
+    res.json({ loans, outstanding, accountCount: memberIds.length });
+  } catch (error) {
+    console.error('My accounts loans error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 // Get loans for a specific member (for members to view their own loans)
 router.get('/my-loans', authenticate, async (req, res) => {
   try {

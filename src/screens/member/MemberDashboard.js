@@ -3,8 +3,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
-  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -36,7 +34,7 @@ const mockMemberData = {
 };
 
 export default function MemberDashboard({ navigation }) {
-  const { user, logout, accounts, loginByPhone, phone, tempPassword } = useAuth();
+  const { user, logout, accounts } = useAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [interestEarned, setInterestEarned] = useState(0);
@@ -48,8 +46,81 @@ export default function MemberDashboard({ navigation }) {
   const [loans, setLoans] = useState(0);
   const [totalFund, setTotalFund] = useState(0);
   const [monthlyInterestEarned, setMonthlyInterestEarned] = useState(0);
-  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [accountSummaries, setAccountSummaries] = useState([]);
   const { updating, checkForUpdates } = useUpdateCheck();
+
+  const accountList = (accounts && accounts.length > 0)
+    ? accounts
+    : (user ? [user] : []);
+
+  const applyAccountSummaries = (summaries, installments) => {
+    const investment = summaries.reduce((sum, row) => sum + row.investmentBalance, 0);
+    const interest = summaries.reduce((sum, row) => sum + row.interestEarned, 0);
+    const expenses = summaries.reduce((sum, row) => sum + row.expensesShare, 0);
+    const share = summaries.reduce((sum, row) => sum + row.shareValue, 0);
+    const monthly = summaries.reduce((sum, row) => sum + row.monthlyInterest, 0);
+
+    setAccountSummaries(summaries);
+    setInvestmentBalance(investment);
+    setInterestEarned(interest);
+    setTotalExpenses(expenses);
+    setShareValue(share);
+    setMonthlyInterestEarned(monthly);
+    setRecentInstallments((installments || []).slice(0, 3));
+  };
+
+  const fetchAccountsFromExistingApis = async () => {
+    const shareValueRes = await fundAPI.getShareValue();
+    const expenseShare = shareValueRes.data?.expensesPerMember || 0;
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+    const summaries = await Promise.all(accountList.map(async (account) => {
+      const accountId = account.id || account._id;
+      const [investmentRes, interestRes] = await Promise.all([
+        fundAPI.getInvestment(accountId),
+        fundAPI.getInterest(accountId),
+      ]);
+      const investment = investmentRes.data?.investmentBalance || 0;
+      const interest = Number(account.interestEarned || 0);
+      const monthlyInterest = (interestRes.data?.distributions || []).reduce((sum, dist) => {
+        const distDate = new Date(dist.date);
+        if (distDate < firstDay || distDate > lastDay) {
+          return sum;
+        }
+        if (dist.type === 'interest' || dist.type === 'deduction' || !dist.type) {
+          return sum + (dist.perMemberAmount || 0);
+        }
+        return sum;
+      }, 0);
+
+      return {
+        id: accountId,
+        memberId: account.memberId,
+        name: account.name,
+        investmentBalance: investment,
+        interestEarned: interest,
+        expensesShare: expenseShare,
+        shareValue: investment + interest - expenseShare,
+        monthlyInterest,
+      };
+    }));
+
+    let installments = [];
+    try {
+      const installmentsRes = await installmentsAPI.getMyInstallments();
+      installments = (installmentsRes.data || []).slice(0, 3).map((item) => ({
+        ...item,
+        memberName: user?.name,
+        memberCode: user?.memberId,
+      }));
+    } catch (installmentError) {
+      installments = [];
+    }
+
+    applyAccountSummaries(summaries, installments);
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -57,42 +128,23 @@ export default function MemberDashboard({ navigation }) {
         return;
       }
 
-      // Fetch all data in parallel
-      const [interestRes, shareValueRes, investmentRes, installmentsRes, loansRes, totalFundRes] = await Promise.all([
-        fundAPI.getInterest(user.id),
-        fundAPI.getShareValue(),
-        fundAPI.getInvestment(user.id),
-        installmentsAPI.getMyInstallments(),
+      const [loansRes, totalFundRes] = await Promise.all([
         loansAPI.getTotalOutstanding(),
         fundAPI.getTotalFund()
       ]);
-
-      setInterestEarned(user.interestEarned || 0);
-      setShareValue((investmentRes.data?.investmentBalance || 0) + (user.interestEarned || 0) - (shareValueRes.data?.expensesPerMember || 0));
-      setInvestmentBalance(investmentRes.data?.investmentBalance || 0);
-      setTotalExpenses(shareValueRes.data?.expensesPerMember || 0);
-      setRecentInstallments(installmentsRes.data?.slice(0, 3) || []);
       setLoans(loansRes.data?.totalOutstanding || 0);
       setTotalFund(totalFundRes.data?.totalFund || 0);
 
-      // Calculate monthly interest earned for the member
-      const now = new Date();
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      
-      const monthlyDistributions = (interestRes.data.distributions || []).filter(dist => {
-        const distDate = new Date(dist.date);
-        return distDate >= firstDay && distDate <= lastDay;
-      });
-
-      const calculatedMonthlyInterest = monthlyDistributions.reduce((sum, dist) => {
-        if (dist.type === 'interest' || dist.type === 'deduction') {
-          return sum + (dist.perMemberAmount || 0);
+      try {
+        const portfolioRes = await fundAPI.getPortfolio();
+        const portfolio = portfolioRes.data || {};
+        applyAccountSummaries(portfolio.accounts || [], portfolio.recentInstallments || []);
+      } catch (portfolioError) {
+        if (portfolioError.response?.status === 401) {
+          throw portfolioError;
         }
-        return sum;
-      }, 0);
-
-      setMonthlyInterestEarned(calculatedMonthlyInterest);
+        await fetchAccountsFromExistingApis();
+      }
 
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -120,6 +172,7 @@ export default function MemberDashboard({ navigation }) {
       setShareValue(0);
       setInvestmentBalance(0);
       setTotalExpenses(0);
+      setAccountSummaries([]);
       setRecentInstallments([]);
       setLoans(0);
       setTotalFund(0);
@@ -152,7 +205,7 @@ export default function MemberDashboard({ navigation }) {
   );
 
   const onRefresh = React.useCallback(() => {
-    if (!user?._id) {
+    if (!user?.id && !user?._id) {
       setRefreshing(false);
       return;
     }
@@ -160,25 +213,13 @@ export default function MemberDashboard({ navigation }) {
     fetchDashboardData();
   }, [user]);
 
-  const handleAccountSwitch = async (selectedAccount) => {
-    setShowAccountModal(false);
-    setLoading(true);
-    try {
-      if (!phone) {
-        Alert.alert('Error', 'Unable to switch accounts - please log in again');
-        return;
-      }
-      
-      // Switch accounts without password (backend handles this securely)
-      await loginByPhone(phone, '', selectedAccount.memberId);
-      // Refresh dashboard data
-      fetchDashboardData();
-    } catch (error) {
-      Alert.alert('Error', `Unable to switch to ${selectedAccount.name}: ${error.response?.data?.message || 'Unknown error'}`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const visibleAccounts = accountSummaries;
+  const accountCount = visibleAccounts.length;
+  const roundedShares = visibleAccounts.map((row) => Number((row.shareValue || 0).toFixed(2)));
+  const sharesAreEqual = accountCount > 1 && roundedShares.every((value) => value === roundedShares[0]);
+  const roundedMonthly = visibleAccounts.map((row) => Number((row.monthlyInterest || 0).toFixed(2)));
+  const monthlyAreEqual = accountCount > 1 && roundedMonthly.every((value) => value === roundedMonthly[0]);
+  const welcomeName = (user?.name || 'Member').replace(/\s*-\s*\d+\s*$/, '').trim() || 'Member';
 
   if (loading && !refreshing) {
     return (
@@ -217,23 +258,12 @@ export default function MemberDashboard({ navigation }) {
       >
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Member Dashboard</Text>
-          <TouchableOpacity 
-            onPress={() => {
-              if (accounts && accounts.length > 1) {
-                setShowAccountModal(true);
-              }
-            }}
-            disabled={!accounts || accounts.length <= 1}
-          >
-            <View style={styles.welcomeContainer}>
-              <Text style={[styles.headerSubtitle, accounts && accounts.length > 1 && styles.clickableText]}>
-                Welcome, {user?.name || 'Member'}
-              </Text>
-              {accounts && accounts.length > 1 && (
-                <Icon name="refresh" size={20} color="rgba(255, 255, 255, 0.8)" style={styles.switchIcon} />
-              )}
-            </View>
-          </TouchableOpacity>
+          <Text style={styles.headerSubtitle}>
+            Welcome, {welcomeName}
+          </Text>
+          {accountCount > 1 && (
+            <Text style={styles.headerHint}>Combined across {accountCount} accounts</Text>
+          )}
         </View>
 
         {/* Cash in Hand Section */}
@@ -257,37 +287,80 @@ export default function MemberDashboard({ navigation }) {
 
         {/* Balance Breakdown Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Your Share Value</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInHeader]}>
+              {accountCount > 1 ? 'Combined Share Value' : 'Your Share Value'}
+            </Text>
+            {accountCount > 1 && (
+              <TouchableOpacity
+                style={styles.viewAllButton}
+                onPress={() => navigation.navigate('ShareBreakup', { accounts: visibleAccounts })}
+              >
+                <Text style={styles.viewAllText}>Breakup</Text>
+                <Icon name="chevron-right" size={20} color="#007AFF" />
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={styles.cashInHandValueContainer}>
             <Text style={styles.cashInHandValue}>₹{shareValue.toFixed(2)}</Text>
+            {sharesAreEqual && roundedShares[0] !== 0 && (
+              <Text style={styles.formulaText}>
+                ₹{roundedShares[0].toFixed(2)} × {accountCount} accounts
+              </Text>
+            )}
           </View>
           <View style={styles.breakdownContainer}>
             <View style={styles.breakdownRow}>
-              <Text style={styles.breakdownLabel}>Your Investment</Text>
+              <Text style={styles.breakdownLabel}>
+                {accountCount > 1 ? 'Total Investment' : 'Your Investment'}
+              </Text>
               <Text style={styles.breakdownValue}>₹{investmentBalance.toFixed(2)}</Text>
             </View>
             <View style={styles.breakdownRow}>
               <Text style={styles.breakdownLabel}>Interest Earned</Text>
               <Text style={[styles.breakdownValue, styles.positiveValue]}>+ ₹{interestEarned.toFixed(2)}</Text>
             </View>
+            <View style={styles.breakdownRow}>
+              <Text style={styles.breakdownLabel}>
+                {accountCount > 1 ? 'Expenses (all accounts)' : 'Expenses'}
+              </Text>
+              <Text style={[styles.breakdownValue, styles.negativeValue]}>
+                − ₹{totalExpenses.toFixed(2)}
+              </Text>
+            </View>
           </View>
         </View>
 
         {/* Profit Section */}
-        <TouchableOpacity 
-          style={styles.section}
-          onPress={() => navigation.navigate('MemberTabs', { screen: 'Earnings' })}
-        >
-          <Text style={styles.sectionTitle}>Profit (This Month)</Text>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInHeader]}>
+              Profit (This Month)
+            </Text>
+            {accountCount > 1 && (
+              <TouchableOpacity
+                style={styles.viewAllButton}
+                onPress={() => navigation.navigate('ProfitBreakup', { accounts: visibleAccounts })}
+              >
+                <Text style={styles.viewAllText}>Breakup</Text>
+                <Icon name="chevron-right" size={20} color="#007AFF" />
+              </TouchableOpacity>
+            )}
+          </View>
           <View style={styles.cashInHandValueContainer}>
             <Text style={[styles.cashInHandValue, styles.positiveValue]}>+ ₹{monthlyInterestEarned.toFixed(2)}</Text>
+            {monthlyAreEqual && roundedMonthly[0] !== 0 && (
+              <Text style={styles.formulaText}>
+                ₹{roundedMonthly[0].toFixed(2)} × {accountCount} accounts
+              </Text>
+            )}
           </View>
-        </TouchableOpacity>
+        </View>
 
         {/* Recent Installments Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Installments</Text>
+            <Text style={[styles.sectionTitle, styles.sectionTitleInHeader]}>Recent Installments</Text>
             <TouchableOpacity 
               style={styles.viewAllButton}
               onPress={() => navigation.navigate('PaymentHistory')}
@@ -305,7 +378,11 @@ export default function MemberDashboard({ navigation }) {
                   <Text style={styles.installmentDate}>
                     {new Date(installment.date).toLocaleDateString()}
                   </Text>
-                  <Text style={styles.installmentType}>Installment</Text>
+                  <Text style={styles.installmentType}>
+                    {accountCount > 1 && installment.memberCode
+                      ? `${installment.memberName || 'Account'} (${installment.memberCode})`
+                      : 'Installment'}
+                  </Text>
                 </View>
                 <Text style={styles.installmentAmount}>₹{installment.amount}</Text>
               </View>
@@ -331,44 +408,6 @@ export default function MemberDashboard({ navigation }) {
         </View>
         */}
       </ScrollView>
-      
-      {/* Account Switcher Modal */}
-      <Modal
-        visible={showAccountModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowAccountModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Switch Account</Text>
-            <FlatList
-              data={accounts}
-              keyExtractor={item => item.memberId}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[
-                    styles.accountItem,
-                    item.memberId === user.memberId && styles.selectedAccountItem
-                  ]}
-                  onPress={() => handleAccountSwitch(item)}
-                >
-                  <Text style={styles.accountName}>{item.name} ({item.memberId})</Text>
-                  {item.memberId === user.memberId && (
-                    <Text style={styles.currentAccountText}>Current</Text>
-                  )}
-                </TouchableOpacity>
-              )}
-            />
-            <TouchableOpacity 
-              onPress={() => setShowAccountModal(false)} 
-              style={styles.cancelButton}
-            >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -406,6 +445,18 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginTop: 5,
   },
+  headerHint: {
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.85)',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  formulaText: {
+    marginTop: 6,
+    fontSize: 15,
+    color: '#555',
+    fontWeight: '600',
+  },
   section: {
     backgroundColor: '#fff',
     borderRadius: 10,
@@ -428,6 +479,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
+  },
+  sectionTitleInHeader: {
+    flex: 1,
+    marginRight: 8,
+  },
+  sectionNote: {
+    fontSize: 12,
+    color: '#888',
+    marginTop: 4,
   },
   breakdownContainer: {
     marginTop: 5,
@@ -534,63 +594,5 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     color: '#007AFF',
-  },
-  clickableText: {
-    textDecorationLine: 'underline',
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  modalContent: {
-    backgroundColor: 'white',
-    borderRadius: 10,
-    padding: 20,
-    width: '80%',
-    maxHeight: '70%',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    textAlign: 'center',
-  },
-  accountItem: {
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  selectedAccountItem: {
-    backgroundColor: '#f0f8ff',
-  },
-  accountName: {
-    fontSize: 16,
-    flex: 1,
-  },
-  currentAccountText: {
-    fontSize: 12,
-    color: '#007AFF',
-    fontWeight: 'bold',
-  },
-  cancelButton: {
-    marginTop: 15,
-    padding: 10,
-    alignItems: 'center',
-  },
-  cancelButtonText: {
-    color: '#dc3545',
-    fontSize: 16,
-  },
-  welcomeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  switchIcon: {
-    marginLeft: 5,
   },
 }); 
