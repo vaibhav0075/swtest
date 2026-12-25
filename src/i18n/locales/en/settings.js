@@ -32,4 +32,6 @@ export default {
   resetSuccess: "Password reset and sent to the member:",
   resetFailed: "Failed to reset password",
   requestedAt: "Requested",
+  whatsappMsg: "Your new Swanidhi password is:",
+  whatsappFailed: "Could not open WhatsApp",
 };

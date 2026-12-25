@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
+import * as Clipboard from "expo-clipboard";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Linking,
   Modal,
   RefreshControl,
   StyleSheet,
@@ -50,8 +52,31 @@ export default function PasswordResetRequestsScreen({ navigation }) {
     setPassword(genPassword());
   };
 
+  // Copy the new password and open WhatsApp to send it to the member.
+  const deliverViaWhatsApp = async (phone, pwd) => {
+    const message = `${t("settings.whatsappMsg")}\n${pwd}`;
+    const digits = String(phone).replace(/\D/g, "");
+    const withCc = digits.length === 10 ? `91${digits}` : digits;
+    const text = encodeURIComponent(message);
+    try {
+      await Clipboard.setStringAsync(pwd);
+    } catch (e) {
+      console.error("Clipboard error:", e);
+    }
+    try {
+      await Linking.openURL(`whatsapp://send?phone=${withCc}&text=${text}`);
+    } catch (e) {
+      try {
+        await Linking.openURL(`https://wa.me/${withCc}?text=${text}`);
+      } catch (err) {
+        Alert.alert(t("common.error"), t("settings.whatsappFailed"));
+      }
+    }
+  };
+
   const handleResolve = async () => {
     if (!selected) return;
+    const memberPhone = selected.phone;
     try {
       setSubmitting(true);
       const res = await authAPI.resolveResetRequest(selected._id, {
@@ -60,7 +85,7 @@ export default function PasswordResetRequestsScreen({ navigation }) {
       const np = res?.data?.newPassword || password.trim();
       setRequests((prev) => prev.filter((r) => r._id !== selected._id));
       setSelected(null);
-      Alert.alert(t("common.success"), `${t("settings.resetSuccess")}\n${np}`);
+      await deliverViaWhatsApp(memberPhone, np);
     } catch (error) {
       Alert.alert(
         t("common.error"),
@@ -165,9 +190,7 @@ export default function PasswordResetRequestsScreen({ navigation }) {
                 onPress={() => setSelected(null)}
                 disabled={submitting}
               >
-                <Text style={styles.modalCancelText}>
-                  {t("common.cancel")}
-                </Text>
+                <Text style={styles.modalCancelText}>{t("common.cancel")}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.modalConfirm]}

@@ -369,6 +369,27 @@ router.get("/version", (req, res) => {
 });
 
 // ---- Forgot password flow ----
+// Send an Expo push notification to the given tokens (best-effort).
+const sendExpoPush = async (tokens, title, body) => {
+  const validTokens = (tokens || []).filter((t) => Expo.isExpoPushToken(t));
+  if (validTokens.length === 0) return;
+  const expo = new Expo();
+  const messages = validTokens.map((to) => ({
+    to,
+    sound: "default",
+    title,
+    body,
+  }));
+  const chunks = expo.chunkPushNotifications(messages);
+  for (const chunk of chunks) {
+    try {
+      await expo.sendPushNotificationsAsync(chunk);
+    } catch (pushError) {
+      console.error("Push send error:", pushError);
+    }
+  }
+};
+
 const requireAdmin = async (req, res, next) => {
   try {
     const user = await User.findById(req.user?.userId);
@@ -411,6 +432,15 @@ router.post("/forgot-password", async (req, res) => {
         resolvedAt: null,
       },
       { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+
+    // Notify all admins that a member has requested a password reset.
+    const admins = await User.find({ role: "admin" }).select("expoPushTokens");
+    const adminTokens = admins.flatMap((a) => a.expoPushTokens || []);
+    await sendExpoPush(
+      adminTokens,
+      "New Password Reset Request",
+      `${member.name} (${member.phone}) has requested a password reset.`,
     );
 
     res.json({ message: "Request sent to admin" });
@@ -462,8 +492,11 @@ router.post(
       request.resolvedAt = new Date();
       await request.save();
 
+      // Do not include the password in the notification. The admin shares the
+      // new password with the member over WhatsApp instead.
       const title = "Password Reset";
-      const body = `Your new password is: ${password}`;
+      const body =
+        "Your password has been reset. You will receive your new password on WhatsApp.";
 
       const notification = await Notification.create({
         title,
@@ -474,27 +507,10 @@ router.post(
         createdBy: req.user.userId,
       });
 
-      const tokens = (member.expoPushTokens || []).filter((t) =>
-        Expo.isExpoPushToken(t),
-      );
-      const expo = new Expo();
-      const messages = tokens.map((to) => ({
-        to,
-        sound: "default",
-        title,
-        body,
-      }));
-      const chunks = expo.chunkPushNotifications(messages);
-      for (const chunk of chunks) {
-        try {
-          await expo.sendPushNotificationsAsync(chunk);
-        } catch (pushError) {
-          console.error("Push send error:", pushError);
-        }
-      }
+      await sendExpoPush(member.expoPushTokens, title, body);
 
       res.json({
-        message: "Password reset and sent",
+        message: "Password reset",
         newPassword: password,
         notification,
       });

@@ -16,12 +16,13 @@ Notifications.setNotificationHandler({
 });
 
 // Registers the device's Expo push token with the backend for the logged-in
-// member. Admin accounts do not receive notifications, so they are skipped.
+// user. Both members (to receive notifications) and admins (to receive
+// password reset requests) register their tokens.
 export default function usePushNotifications(user) {
   const registered = useRef(false);
 
   useEffect(() => {
-    if (!user || user.role === "admin" || registered.current) return;
+    if (!user || registered.current) return;
     registered.current = true;
 
     const register = async () => {
